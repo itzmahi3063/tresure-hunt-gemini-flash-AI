@@ -14520,7 +14520,7 @@
             '<button type="button" class="st-btn" id="stReqBtn">' + escapeHtml(st("change_btn")) + '</button>' +
           '</div>';
         var rb = document.getElementById("stReqBtn");
-        if (rb) rb.addEventListener("click", function() { stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask"); });
+        if (rb) rb.addEventListener("click", function() { stShowLangPopup("ask"); });
       }
     }
 
@@ -14777,7 +14777,7 @@
       stState.status = "idle";
       loadSpecialHolds();
       renderSpecialPage();
-      stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask");
+      stShowLangPopup("ask");
     }
   }
 
@@ -14800,7 +14800,7 @@
       renderSpecialPage();
       var pop = document.getElementById("stLangPopup");
       if (pop && pop.style.display === "flex" && !stIsRu()) {
-        stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask");
+        stShowLangPopup("ask");
       }
     }
   }
