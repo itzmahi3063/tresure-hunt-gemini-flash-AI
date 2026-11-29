@@ -405,10 +405,13 @@ try {
       await purgeExpiredCompletedTasks(db.collection("tasks")).catch(() => {});
       await purgeAllExcessWithdrawals(db.collection("withdrawals")).catch(() => {});
 
-      // 3b. Periodic Tgrass Special Task Hold check (24h unlock cleanup + /check unsubscribe penalties)
+      // 3b. Periodic Tgrass Special Task Hold check + Available Task Bot Broadcasts
       try {
-        const { runPeriodicTgrassHoldCheck } = require("./lib/tgrassHold");
+        const { runPeriodicTgrassHoldCheck, processSpecialTaskBroadcasts } = require("./lib/tgrassHold");
         await runPeriodicTgrassHoldCheck(db, 25).catch(() => {});
+        if (botToken) {
+          await processSpecialTaskBroadcasts(db, botToken, baseUrl, 15).catch(() => {});
+        }
       } catch (_) {}
 
       // 4. Check pending on-chain TON deposits for user-promoted tasks
