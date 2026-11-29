@@ -5,9 +5,137 @@ const { TASK_COMPLETION_PURGE_MS } = require("../lib/constants");
 const { getAdminDepositAddress, checkTonDeposit, notifyUserTaskActivated } = require("../lib/tonDeposit");
 const { processMiningReminders } = require("../lib/miningReminder");
 const { ObjectId } = require("mongodb");
-const { verifyActionToken, createActionToken } = require("../lib/actionSigner");
+const { verifyActionToken, createActionToken, getSigningSecret } = require("../lib/actionSigner");
 const { checkVelocityLimit } = require("../lib/velocityLimiter");
 const { checkDailyRequestQuota } = require("../lib/dailyQuotaLimiter");
+const https = require("https");
+const crypto = require("crypto");
+
+// ---------------- SPECIAL TASK (Tgrass) ----------------
+// One TASK = a bundle of up to 2 channels + 2 bots + 2 other offers. Reward is paid once per fully verified task.
+const TGRASS_API_KEY = (process.env.TGRASS_API_KEY || "547f9099ae75456492a4ddc364335160").trim();
+const SPECIAL_TASK_REWARD = 60;
+const SPECIAL_TASK_PER_KIND = 2;
+const SPECIAL_TASK_MAX_TASKS = 10;
+const SPECIAL_TASK_TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
+// Tgrass docs use verify=False in every example. Set TGRASS_STRICT_TLS=1 to enforce certificate checks.
+const tgrassHttpsAgent = new https.Agent({ rejectUnauthorized: process.env.TGRASS_STRICT_TLS === "1" });
+
+function callTgrassApi(endpointPath, payload) {
+  return new Promise((resolve, reject) => {
+    const bodyStr = JSON.stringify(payload || {});
+    const req = https.request(
+      {
+        hostname: "tgrass.space",
+        port: 443,
+        path: endpointPath,
+        method: "POST",
+        agent: tgrassHttpsAgent,
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "Auth": TGRASS_API_KEY,
+          "Content-Length": Buffer.byteLength(bodyStr)
+        },
+        timeout: 15000
+      },
+      (res) => {
+        let raw = "";
+        res.on("data", (chunk) => { raw += chunk; });
+        res.on("end", () => {
+          let json = {};
+          try { json = JSON.parse(raw); } catch (e) {}
+          resolve({ status: res.statusCode || 500, data: json, raw });
+        });
+      }
+    );
+    req.on("timeout", () => { req.destroy(new Error("Tgrass API timeout")); });
+    req.on("error", reject);
+    req.write(bodyStr);
+    req.end();
+  });
+}
+
+function _b64url(buf) {
+  return Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function _b64urlDecode(str) {
+  const pad = str.length % 4 === 0 ? "" : "=".repeat(4 - (str.length % 4));
+  return Buffer.from(str.replace(/-/g, "+").replace(/_/g, "/") + pad, "base64").toString("utf8");
+}
+
+// Signed, stateless bundle token (no DB writes): proves which offers form a task for THIS user.
+function createSpecialTaskToken(telegramId, offerIds) {
+  const payload = _b64url(JSON.stringify({ t: String(telegramId), o: offerIds.map(String), e: Date.now() + SPECIAL_TASK_TOKEN_TTL_MS }));
+  const sig = crypto.createHmac("sha256", getSigningSecret()).update(payload).digest("hex");
+  return payload + "." + sig;
+}
+
+function readSpecialTaskToken(telegramId, token) {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const expected = crypto.createHmac("sha256", getSigningSecret()).update(parts[0]).digest("hex");
+  try {
+    const a = Buffer.from(parts[1], "hex");
+    const b = Buffer.from(expected, "hex");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(_b64urlDecode(parts[0]));
+    if (!data || String(data.t) !== String(telegramId) || !Array.isArray(data.o) || data.o.length === 0) return null;
+    if (!data.e || Date.now() > data.e) return null;
+    return data.o.map(String);
+  } catch (e) {
+    return null;
+  }
+}
+
+// Tgrass types: bot | channel | resource | folder
+function classifyOfferKind(type) {
+  const tp = String(type || "").toLowerCase();
+  if (tp.indexOf("bot") !== -1) return "bot";
+  if (tp.indexOf("channel") !== -1) return "channel";
+  return "other";
+}
+
+// Group raw Tgrass offers into tasks: Task N = channel 1-2 + bot 1-2 + other 1-2.
+function buildSpecialTasks(telegramId, offers) {
+  const kinds = { channel: [], bot: [], other: [] };
+  offers.forEach((o) => { kinds[classifyOfferKind(o.type)].push(o); });
+  const taskCount = Math.min(
+    SPECIAL_TASK_MAX_TASKS,
+    Math.max(
+      Math.ceil(kinds.channel.length / SPECIAL_TASK_PER_KIND),
+      Math.ceil(kinds.bot.length / SPECIAL_TASK_PER_KIND),
+      Math.ceil(kinds.other.length / SPECIAL_TASK_PER_KIND)
+    )
+  );
+  const tasks = [];
+  for (let i = 0; i < taskCount; i++) {
+    const items = [];
+    ["channel", "bot", "other"].forEach((kind) => {
+      kinds[kind].slice(i * SPECIAL_TASK_PER_KIND, (i + 1) * SPECIAL_TASK_PER_KIND).forEach((o, idx) => {
+        items.push({
+          offerId: o.offer_id,
+          kind,
+          index: idx + 1,
+          name: o.name || "",
+          link: o.link,
+          subscribed: Boolean(o.subscribed)
+        });
+      });
+    });
+    if (items.length === 0) continue;
+    tasks.push({
+      taskNo: tasks.length + 1,
+      reward: SPECIAL_TASK_REWARD,
+      token: createSpecialTaskToken(telegramId, items.map((it) => it.offerId)),
+      items
+    });
+  }
+  return tasks;
+}
+// ---------------- /SPECIAL TASK ----------------
 
 let _activeTasksCache = null;
 let _activeTasksCacheAt = 0;
@@ -165,6 +293,48 @@ module.exports = async (req, res) => {
       // Auto-purge any tasks that reached 100% completion 24 hours ago
       triggerBackgroundTasksPurge(tasksCol);
 
+      // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code === "ru"
+      if (req.query && req.query.action === "tgrass_offers") {
+        const tgLang = String(tgUser.language_code || "").toLowerCase();
+        if (tgLang !== "ru") {
+          res.status(200).json({
+            ok: false,
+            requireRussian: true,
+            tgLang,
+            error: "Please change your Telegram language to Russian first."
+          });
+          return;
+        }
+
+        const payload = {
+          tg_user_id: Number(telegramId),
+          tg_login: tgUser.username || undefined,
+          lang: "ru",
+          is_premium: Boolean(tgUser.is_premium)
+        };
+
+        let tgRes = await callTgrassApi("/offers", payload);
+        let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
+        if (offers.length === 0) {
+          const fallbackRes = await callTgrassApi("/tasks", payload);
+          if (fallbackRes.data && Array.isArray(fallbackRes.data.offers) && fallbackRes.data.offers.length > 0) {
+            tgRes = fallbackRes;
+            offers = fallbackRes.data.offers;
+          }
+        }
+
+        const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
+        const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
+
+        res.status(200).json({
+          ok: true,
+          tgrassStatus: (tgRes.data && tgRes.data.status) || "no_offers",
+          reward: SPECIAL_TASK_REWARD,
+          tasks: buildSpecialTasks(telegramId, freshOffers)
+        });
+        return;
+      }
+
       // 1. User's own task history
       if (req.query && (req.query.my === "1" || req.query.action === "history")) {
         const myTasks = await tasksCol.find({ creatorId: telegramId }).sort({ createdAt: -1 }).toArray();
@@ -279,6 +449,106 @@ module.exports = async (req, res) => {
     // POST: claim or create or verify_channel
     if (req.method === "POST") {
       const action = (req.body && req.body.action) || (req.query && req.query.action);
+
+      // -1. SPECIAL TASK VERIFY & CLAIM (Tgrass) - 60 coins per fully verified task
+      if (action === "tgrass_claim") {
+        const tgLang = String(tgUser.language_code || "").toLowerCase();
+        if (tgLang !== "ru") {
+          res.status(403).json({
+            ok: false,
+            requireRussian: true,
+            error: "Please change your Telegram language to Russian first."
+          });
+          return;
+        }
+
+        const offerIds = readSpecialTaskToken(telegramId, req.body && req.body.taskToken);
+        if (!offerIds) {
+          res.status(400).json({ ok: false, expired: true, error: "Task expired. Please reopen Special Task." });
+          return;
+        }
+
+        const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
+        if (offerIds.some(id => completedTgrass.includes(id))) {
+          res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+          return;
+        }
+
+        // Verify every offer of the task with Tgrass in parallel
+        const checks = await Promise.all(offerIds.map(async (id) => {
+          try {
+            const r = await callTgrassApi("/check", { tg_user_id: Number(telegramId), offer_id: Number(id) });
+            const st = r.data && r.data.status;
+            return {
+              id,
+              ok: Boolean(r.status === 200 && st === "subscribed" && r.data.is_fake !== true),
+              definitelyNot: st === "not_subscribed",
+              gone: st === "offer_expired" || st === "offer_not_found"
+            };
+          } catch (e) {
+            return { id, ok: false, definitelyNot: false, gone: false };
+          }
+        }));
+
+        // An offer of this task is no longer active at Tgrass -> task can never complete, refresh the list
+        if (checks.some(c => c.gone)) {
+          res.status(200).json({ ok: false, expired: true, error: "Task expired. Please reopen Special Task." });
+          return;
+        }
+
+        // Fallback: re-check /offers once for offers /check did not confirm directly
+        const unsure = checks.filter(c => !c.ok && !c.definitelyNot);
+        if (unsure.length > 0) {
+          try {
+            const offersRes = await callTgrassApi("/offers", {
+              tg_user_id: Number(telegramId),
+              tg_login: tgUser.username || undefined,
+              lang: "ru",
+              is_premium: Boolean(tgUser.is_premium)
+            });
+            if (offersRes.status === 200 && offersRes.data) {
+              const list = Array.isArray(offersRes.data.offers) ? offersRes.data.offers : [];
+              unsure.forEach(c => {
+                const matched = list.find(o => String(o.offer_id) === c.id);
+                if (matched && matched.subscribed) c.ok = true;
+              });
+            }
+          } catch (e) {}
+        }
+
+        if (!checks.every(c => c.ok)) {
+          res.status(200).json({
+            ok: false,
+            subscribed: false,
+            results: checks.map(c => ({ offerId: c.id, subscribed: c.ok })),
+            error: "Subscription not confirmed yet. Please join every channel and start every bot of this task first!"
+          });
+          return;
+        }
+
+        const claimUpdate = await usersCol.findOneAndUpdate(
+          { telegramId, completedTgrassOffers: { $nin: offerIds } },
+          {
+            $addToSet: { completedTgrassOffers: { $each: offerIds } },
+            $inc: { balance: SPECIAL_TASK_REWARD }
+          },
+          { returnDocument: "after" }
+        );
+
+        const updatedDoc = claimUpdate && (claimUpdate.value || claimUpdate);
+        if (!updatedDoc) {
+          res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+          return;
+        }
+
+        res.status(200).json({
+          ok: true,
+          subscribed: true,
+          reward: SPECIAL_TASK_REWARD,
+          newBalance: updatedDoc.balance
+        });
+        return;
+      }
 
       // 0. VERIFY CHANNEL (Integrated from verify-channel.js to optimize Vercel serverless functions count)
       if (action === "verify_channel" || (req.url && req.url.includes("verify-channel"))) {
