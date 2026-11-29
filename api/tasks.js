@@ -320,6 +320,37 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
+      // 0b. LIGHTWEIGHT AVAILABILITY CHECK FOR MINI APP AUTO-POPUP
+      if (req.query && req.query.action === "tgrass_available") {
+        const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+        let availableCount = 0;
+        try {
+          const payload = {
+            tg_user_id: Number(telegramId),
+            tg_login: tgUser.username || undefined,
+            lang: "ru",
+            is_premium: Boolean(tgUser.is_premium)
+          };
+          let tgRes = await callTgrassApi("/offers", payload);
+          let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
+          if (offers.length === 0) {
+            const fallbackRes = await callTgrassApi("/tasks", payload);
+            if (fallbackRes.data && Array.isArray(fallbackRes.data.offers)) offers = fallbackRes.data.offers;
+          }
+          const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
+          const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
+          availableCount = buildSpecialTasks(telegramId, freshOffers).length;
+        } catch (e) {}
+        res.status(200).json({
+          ok: true,
+          available: availableCount > 0 || (holdSummary.claimableBalance || 0) > 0,
+          count: availableCount,
+          reward: SPECIAL_TASK_REWARD,
+          ...holdSummary
+        });
+        return;
+      }
+
       // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code === "ru"
       if (req.query && req.query.action === "tgrass_offers") {
         const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);

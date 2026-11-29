@@ -6417,6 +6417,109 @@
     cursor: not-allowed;
     box-shadow: none;
   }
+  .st-promo-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99995;
+    background: rgba(8, 13, 24, 0.58);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: stPromoFadeIn 0.22s ease;
+  }
+  @keyframes stPromoFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .st-promo-box {
+    width: 100%;
+    max-width: 330px;
+    background: var(--card-bg);
+    border: 1.5px solid rgba(29, 184, 162, 0.45);
+    border-radius: 20px;
+    padding: 18px 16px 15px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), 0 0 24px var(--accent-glow);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    animation: stPromoPop 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes stPromoPop {
+    from { transform: scale(0.9) translateY(10px); opacity: 0; }
+    to { transform: scale(1) translateY(0); opacity: 1; }
+  }
+  .st-promo-ico {
+    font-size: 32px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .st-promo-title {
+    font-size: 15.5px;
+    font-weight: 900;
+    color: var(--text);
+    line-height: 1.3;
+    margin-bottom: 5px;
+  }
+  .st-promo-sub {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+  .st-promo-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .st-promo-go {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 13px;
+    border: none;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px var(--accent-glow);
+    font-family: inherit;
+  }
+  .st-promo-later {
+    width: 100%;
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .st-promo-timer-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(29, 184, 162, 0.15);
+  }
+  .st-promo-timer-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #4ee0cb, #1db8a2);
+    transform-origin: left center;
+    animation: stPromoCountdown 5s linear forwards;
+  }
+  @keyframes stPromoCountdown {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
   .st-req {
     padding: 14px;
     border-radius: 16px;
@@ -9017,6 +9120,7 @@
     </div>
   </div>
   <div class="lang-modal-overlay" id="stLangPopup"></div>
+  <div class="st-promo-overlay" id="stPromoOverlay" style="display: none;"></div>
 
   <!-- Terms & Conditions Modal -->
   <div id="termsModal" class="terms-modal-overlay" style="display: none;">
@@ -14222,6 +14326,10 @@
       claimable_label: "Claimable", claim_btn: "Claim {n}", claim_empty: "Claim", claiming_btn: "Claiming...",
       toast_held: "⏳ +{n} TREASURE added to 24h Hold!",
       toast_claimed: "🎉 +{n} TREASURE claimed to your balance!",
+      promo_title: "Special Task Available Right Now!",
+      promo_sub: "+{n} TREASURE per task waiting for you",
+      promo_go: "GO & CLAIM",
+      promo_later: "Maybe Later",
       req_title: "Requirement to enter Special Task",
       req_text: "Your Telegram app language must be Russian (Русский). Only Telegram's language changes — your Mini App language stays the same.",
       change_btn: "Change Telegram language",
@@ -14253,6 +14361,10 @@
       claimable_label: "ক্লেইমেবল", claim_btn: "ক্লেইম {n}", claim_empty: "ক্লেইম", claiming_btn: "ক্লেইম হচ্ছে...",
       toast_held: "⏳ +{n} TREASURE ২৪ ঘণ্টার হোল্ডে যোগ হয়েছে!",
       toast_claimed: "🎉 +{n} TREASURE আপনার ব্যালেন্সে যোগ হয়েছে!",
+      promo_title: "এখনই স্পেশাল টাস্ক পাওয়া যাচ্ছে!",
+      promo_sub: "প্রতি টাস্কে +{n} TREASURE আপনার জন্য অপেক্ষা করছে",
+      promo_go: "GO & CLAIM",
+      promo_later: "Maybe Later",
       req_title: "বিশেষ টাস্কে ঢোকার শর্ত",
       req_text: "আপনার Telegram অ্যাপের ভাষা অবশ্যই রাশিয়ান (Русский) হতে হবে। শুধু Telegram-এর ভাষা বদলাবে — মিনি অ্যাপের ভাষা আগের মতোই থাকবে।",
       change_btn: "Telegram-এর ভাষা বদলান",
@@ -14284,6 +14396,10 @@
       claimable_label: "क्लेमेबल", claim_btn: "क्लेम {n}", claim_empty: "क्लेम", claiming_btn: "क्लेम हो रहा है...",
       toast_held: "⏳ +{n} TREASURE 24 घंटे के होल्ड में जुड़ा!",
       toast_claimed: "🎉 +{n} TREASURE आपके बैलेंस में जुड़ गए!",
+      promo_title: "स्पेशल टास्क अभी उपलब्ध है!",
+      promo_sub: "हर टास्क पर +{n} TREASURE आपका इंतज़ार कर रहा है",
+      promo_go: "GO & CLAIM",
+      promo_later: "Maybe Later",
       req_title: "स्पेशल टास्क में जाने की शर्त",
       req_text: "आपके Telegram ऐप की भाषा रूसी (Русский) होनी ज़रूरी है। सिर्फ़ Telegram की भाषा बदलेगी — मिनी ऐप की भाषा वैसी ही रहेगी।",
       change_btn: "Telegram की भाषा बदलें",
@@ -14315,6 +14431,10 @@
       claimable_label: "Доступно", claim_btn: "Забрать {n}", claim_empty: "Забрать", claiming_btn: "Получение...",
       toast_held: "⏳ +{n} TREASURE отправлено в холд на 24ч!",
       toast_claimed: "🎉 +{n} TREASURE зачислено на баланс!",
+      promo_title: "Особые задания уже доступны!",
+      promo_sub: "+{n} TREASURE за задание ждут вас",
+      promo_go: "GO & CLAIM",
+      promo_later: "Maybe Later",
       req_title: "Условие для входа в Особое задание",
       req_text: "Язык приложения Telegram должен быть русским (Русский). Меняется только язык Telegram — язык мини-приложения остаётся прежним.",
       change_btn: "Сменить язык Telegram",
@@ -14346,6 +14466,10 @@
       claimable_label: "قابل للاستلام", claim_btn: "استلام {n}", claim_empty: "استلام", claiming_btn: "جارٍ الاستلام...",
       toast_held: "⏳ تمت إضافة +{n} TREASURE إلى الرصيد المعلّق لمدة 24 ساعة!",
       toast_claimed: "🎉 تم استلام +{n} TREASURE إلى رصيدك!",
+      promo_title: "المهام الخاصة متاحة الآن!",
+      promo_sub: "+{n} TREASURE لكل مهمة بانتظارك",
+      promo_go: "GO & CLAIM",
+      promo_later: "Maybe Later",
       req_title: "شرط دخول المهمة الخاصة",
       req_text: "يجب أن تكون لغة تطبيق تيليجرام هي الروسية (Русский). تتغير لغة تيليجرام فقط — أما لغة التطبيق المصغّر فتبقى كما هي.",
       change_btn: "تغيير لغة تيليجرام",
@@ -14839,6 +14963,71 @@
       });
     }
     refreshSpecialTaskTexts();
+  })();
+
+  var _stPromoTimer = null;
+  var _stPromoShown = false;
+
+  function hideSpecialTaskPromoPopup() {
+    if (_stPromoTimer) { clearTimeout(_stPromoTimer); _stPromoTimer = null; }
+    var ov = document.getElementById("stPromoOverlay");
+    if (ov) { ov.style.display = "none"; ov.innerHTML = ""; }
+  }
+
+  function showSpecialTaskPromoPopup(rewardAmt) {
+    if (_stPromoShown) return;
+    var page = document.getElementById("specialTaskPage");
+    if (page && page.classList.contains("open")) return;
+    var banned = document.getElementById("bannedOverlay");
+    var multi = document.getElementById("multiAccountOverlay");
+    var terms = document.getElementById("termsModal");
+    if ((banned && banned.style.display !== "none") ||
+        (multi && multi.style.display !== "none") ||
+        (terms && terms.style.display !== "none")) return;
+
+    var ov = document.getElementById("stPromoOverlay");
+    if (!ov) return;
+    _stPromoShown = true;
+
+    ov.innerHTML =
+      '<div class="st-promo-box">' +
+        '<div class="st-promo-ico">⭐</div>' +
+        '<div class="st-promo-title">' + escapeHtml(st("promo_title")) + '</div>' +
+        '<div class="st-promo-sub">' + escapeHtml(st("promo_sub", { n: rewardAmt || stState.reward || 60 })) + '</div>' +
+        '<div class="st-promo-actions">' +
+          '<button type="button" class="st-promo-go" id="stPromoGoBtn">' + escapeHtml(st("promo_go")) + '</button>' +
+          '<button type="button" class="st-promo-later" id="stPromoLaterBtn">' + escapeHtml(st("promo_later")) + '</button>' +
+        '</div>' +
+        '<div class="st-promo-timer-track"><div class="st-promo-timer-fill"></div></div>' +
+      '</div>';
+    ov.style.display = "flex";
+
+    var goBtn = document.getElementById("stPromoGoBtn");
+    var laterBtn = document.getElementById("stPromoLaterBtn");
+    if (goBtn) goBtn.addEventListener("click", function() {
+      hideSpecialTaskPromoPopup();
+      openSpecialTaskPage();
+    });
+    if (laterBtn) laterBtn.addEventListener("click", hideSpecialTaskPromoPopup);
+    ov.addEventListener("click", function(e) { if (e.target === ov) hideSpecialTaskPromoPopup(); });
+
+    if (_stPromoTimer) clearTimeout(_stPromoTimer);
+    _stPromoTimer = setTimeout(hideSpecialTaskPromoPopup, 5000);
+  }
+
+  (function scheduleSpecialTaskPromoCheck() {
+    setTimeout(function() {
+      if (_stPromoShown || typeof initData === "undefined" || !initData) return;
+      fetch("/api/tasks?action=tgrass_available", {
+        headers: { "X-Telegram-Init-Data": initData }
+      }).then(handleResponse).then(function(res) {
+        var d = res && res.data;
+        if (d && d.ok) {
+          applyHoldSummary(d);
+          if (d.available) showSpecialTaskPromoPopup(d.reward);
+        }
+      }).catch(function() {});
+    }, 3000);
   })();
 
 
