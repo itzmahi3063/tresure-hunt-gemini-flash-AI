@@ -9,6 +9,11 @@ const { ObjectId } = require("mongodb");
 const { verifyActionToken, createActionToken, getSigningSecret } = require("../lib/actionSigner");
 const { checkVelocityLimit } = require("../lib/velocityLimiter");
 const { checkDailyRequestQuota } = require("../lib/dailyQuotaLimiter");
+const {
+  createSpecialTaskHold,
+  getSpecialTaskHoldSummary,
+  claimUnlockedSpecialHolds
+} = require("../lib/tgrassHold");
 const https = require("https");
 const crypto = require("crypto");
 
@@ -67,13 +72,18 @@ function _b64urlDecode(str) {
 }
 
 // Signed, stateless bundle token (no DB writes): proves which offers form a task for THIS user.
-function createSpecialTaskToken(telegramId, offerIds) {
-  const payload = _b64url(JSON.stringify({ t: String(telegramId), o: offerIds.map(String), e: Date.now() + SPECIAL_TASK_TOKEN_TTL_MS }));
+function createSpecialTaskToken(telegramId, items) {
+  const arr = Array.isArray(items) ? items : [];
+  const offerIds = arr.map((it) => String(typeof it === "object" ? it.offerId : it));
+  const meta = arr.map((it) => (typeof it === "object"
+    ? { i: String(it.offerId), l: String(it.link || ""), k: String(it.kind || "other") }
+    : { i: String(it), l: "", k: "channel" }));
+  const payload = _b64url(JSON.stringify({ t: String(telegramId), o: offerIds, m: meta, e: Date.now() + SPECIAL_TASK_TOKEN_TTL_MS }));
   const sig = crypto.createHmac("sha256", getSigningSecret()).update(payload).digest("hex");
   return payload + "." + sig;
 }
 
-function readSpecialTaskToken(telegramId, token) {
+function readSpecialTaskTokenMeta(telegramId, token) {
   if (!token || typeof token !== "string") return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -85,10 +95,19 @@ function readSpecialTaskToken(telegramId, token) {
     const data = JSON.parse(_b64urlDecode(parts[0]));
     if (!data || String(data.t) !== String(telegramId) || !Array.isArray(data.o) || data.o.length === 0) return null;
     if (!data.e || Date.now() > data.e) return null;
-    return data.o.map(String);
+    const offerIds = data.o.map(String);
+    const offerItems = Array.isArray(data.m) && data.m.length > 0
+      ? data.m
+      : offerIds.map((id) => ({ i: id, l: "", k: "channel" }));
+    return { offerIds, offerItems };
   } catch (e) {
     return null;
   }
+}
+
+function readSpecialTaskToken(telegramId, token) {
+  const res = readSpecialTaskTokenMeta(telegramId, token);
+  return res ? res.offerIds : null;
 }
 
 // Tgrass types: bot | channel | resource | folder
@@ -130,7 +149,7 @@ function buildSpecialTasks(telegramId, offers) {
     tasks.push({
       taskNo: tasks.length + 1,
       reward: SPECIAL_TASK_REWARD,
-      token: createSpecialTaskToken(telegramId, items.map((it) => it.offerId)),
+      token: createSpecialTaskToken(telegramId, items),
       items
     });
   }
@@ -294,14 +313,23 @@ module.exports = withVpsFallback(async (req, res) => {
       // Auto-purge any tasks that reached 100% completion 24 hours ago
       triggerBackgroundTasksPurge(tasksCol);
 
+      // 0a. SPECIAL TASK HOLDS SUMMARY (can be read regardless of Telegram language)
+      if (req.query && req.query.action === "tgrass_holds") {
+        const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+        res.status(200).json({ ok: true, ...holdSummary });
+        return;
+      }
+
       // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code === "ru"
       if (req.query && req.query.action === "tgrass_offers") {
+        const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
         const tgLang = String(tgUser.language_code || "").toLowerCase();
         if (tgLang !== "ru") {
           res.status(200).json({
             ok: false,
             requireRussian: true,
             tgLang,
+            ...holdSummary,
             error: "Please change your Telegram language to Russian first."
           });
           return;
@@ -331,6 +359,7 @@ module.exports = withVpsFallback(async (req, res) => {
           ok: true,
           tgrassStatus: (tgRes.data && tgRes.data.status) || "no_offers",
           reward: SPECIAL_TASK_REWARD,
+          ...holdSummary,
           tasks: buildSpecialTasks(telegramId, freshOffers)
         });
         return;
@@ -451,7 +480,24 @@ module.exports = withVpsFallback(async (req, res) => {
     if (req.method === "POST") {
       const action = (req.body && req.body.action) || (req.query && req.query.action);
 
-      // -1. SPECIAL TASK VERIFY & CLAIM (Tgrass) - 60 coins per fully verified task
+      // -2. CLAIM UNLOCKED SPECIAL TASK HOLDS (>= 24h)
+      if (action === "tgrass_claim_unlocked") {
+        const claimRes = await claimUnlockedSpecialHolds(db, usersCol, telegramId);
+        const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+        if (!claimRes.ok) {
+          res.status(400).json({ ok: false, error: claimRes.error || "No claimable balance yet", ...holdSummary });
+          return;
+        }
+        res.status(200).json({
+          ok: true,
+          claimed: claimRes.claimed,
+          newBalance: claimRes.newBalance,
+          ...holdSummary
+        });
+        return;
+      }
+
+      // -1. SPECIAL TASK VERIFY & CLAIM (Tgrass) - 60 coins held for 24 hours
       if (action === "tgrass_claim") {
         const tgLang = String(tgUser.language_code || "").toLowerCase();
         if (tgLang !== "ru") {
@@ -463,11 +509,12 @@ module.exports = withVpsFallback(async (req, res) => {
           return;
         }
 
-        const offerIds = readSpecialTaskToken(telegramId, req.body && req.body.taskToken);
-        if (!offerIds) {
+        const tokenMeta = readSpecialTaskTokenMeta(telegramId, req.body && req.body.taskToken);
+        if (!tokenMeta) {
           res.status(400).json({ ok: false, expired: true, error: "Task expired. Please reopen Special Task." });
           return;
         }
+        const { offerIds, offerItems } = tokenMeta;
 
         const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
         if (offerIds.some(id => completedTgrass.includes(id))) {
@@ -530,8 +577,7 @@ module.exports = withVpsFallback(async (req, res) => {
         const claimUpdate = await usersCol.findOneAndUpdate(
           { telegramId, completedTgrassOffers: { $nin: offerIds } },
           {
-            $addToSet: { completedTgrassOffers: { $each: offerIds } },
-            $inc: { balance: SPECIAL_TASK_REWARD }
+            $addToSet: { completedTgrassOffers: { $each: offerIds } }
           },
           { returnDocument: "after" }
         );
@@ -542,11 +588,17 @@ module.exports = withVpsFallback(async (req, res) => {
           return;
         }
 
+        // Put reward into 24h Hold with offerId + link + timestamp
+        await createSpecialTaskHold(db, telegramId, offerItems, SPECIAL_TASK_REWARD);
+        const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+
         res.status(200).json({
           ok: true,
           subscribed: true,
+          held: true,
           reward: SPECIAL_TASK_REWARD,
-          newBalance: updatedDoc.balance
+          newBalance: updatedDoc.balance,
+          ...holdSummary
         });
         return;
       }

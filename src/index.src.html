@@ -6352,6 +6352,71 @@
   .st-notice-ico { font-size: 20px; line-height: 1.2; flex-shrink: 0; }
   .st-notice-title { font-size: 12.5px; font-weight: 800; color: #ef4444; margin-bottom: 2px; }
   .st-notice-text { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.5; }
+  .st-balances-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .st-bal-box {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+  }
+  .st-bal-box.st-bal-hold {
+    border-inline-start: 3px solid #f59e0b;
+  }
+  .st-bal-box.st-bal-claim {
+    border-inline-start: 3px solid #1db8a2;
+  }
+  .st-bal-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .st-bal-val {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .st-bal-sub {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-dim);
+    line-height: 1.3;
+  }
+  .st-claim-pill-btn {
+    margin-top: 2px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 3px 10px var(--accent-glow);
+    font-family: inherit;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .st-claim-pill-btn:active:not(:disabled) { transform: scale(0.97); }
+  .st-claim-pill-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
   .st-req {
     padding: 14px;
     border-radius: 16px;
@@ -8946,6 +9011,7 @@
     <div class="st-scroll">
       <div id="stHero"></div>
       <div id="stNotice"></div>
+      <div id="stBalances"></div>
       <div id="stRequirement"></div>
       <div id="stTasks"></div>
     </div>
@@ -14151,7 +14217,11 @@
       page_title: "Special Task", card_sub: "Earn High Rewards here", go: "Go",
       hero_title: "Complete tasks, earn big", hero_sub: "+{n} TREASURE for every completed task",
       notice_title: "Important",
-      notice_text: "If you leave any channel, the coins you earned from it will be deducted from your balance.",
+      notice_text: "You must stay joined for 24 hours to unlock your coins. Leaving a channel before 24h deducts -15 coins (leaving all channels of a task forfeits the full task reward). Once unlocked after 24h, coins are safe to claim.",
+      hold_label: "Hold Balance", hold_sub: "Unlocks after 24h", hold_in: "Unlocks in {t}",
+      claimable_label: "Claimable", claim_btn: "Claim {n}", claim_empty: "Claim", claiming_btn: "Claiming...",
+      toast_held: "⏳ +{n} TREASURE added to 24h Hold!",
+      toast_claimed: "🎉 +{n} TREASURE claimed to your balance!",
       req_title: "Requirement to enter Special Task",
       req_text: "Your Telegram app language must be Russian (Русский). Only Telegram's language changes — your Mini App language stays the same.",
       change_btn: "Change Telegram language",
@@ -14178,7 +14248,11 @@
       page_title: "বিশেষ টাস্ক", card_sub: "এখানে বেশি রিওয়ার্ড জিতুন", go: "যান",
       hero_title: "টাস্ক করুন, বেশি আয় করুন", hero_sub: "প্রতিটি টাস্কে +{n} TREASURE",
       notice_title: "গুরুত্বপূর্ণ",
-      notice_text: "আপনি যদি কোনো চ্যানেল থেকে লিভ নেন, তাহলে সেখান থেকে পাওয়া কয়েন আপনার ব্যালেন্স থেকে কেটে নেওয়া হবে।",
+      notice_text: "কয়েন আনলক করতে ২৪ ঘণ্টা পর্যন্ত চ্যানেলে জয়েন থাকতে হবে। ২৪ ঘণ্টার আগে ১টি চ্যানেল লিভ নিলে -১৫ কয়েন এবং টাস্কের সব চ্যানেল লিভ নিলে পুরো টাস্কের কয়েন কেটে নেওয়া হবে। ২৪ ঘণ্টা পর ক্লেইমেবল হলে আর কয়েন কাটবে না।",
+      hold_label: "হোল্ড ব্যালেন্স", hold_sub: "২৪ ঘণ্টা পর আনলক হবে", hold_in: "আনলক হতে বাকি {t}",
+      claimable_label: "ক্লেইমেবল", claim_btn: "ক্লেইম {n}", claim_empty: "ক্লেইম", claiming_btn: "ক্লেইম হচ্ছে...",
+      toast_held: "⏳ +{n} TREASURE ২৪ ঘণ্টার হোল্ডে যোগ হয়েছে!",
+      toast_claimed: "🎉 +{n} TREASURE আপনার ব্যালেন্সে যোগ হয়েছে!",
       req_title: "বিশেষ টাস্কে ঢোকার শর্ত",
       req_text: "আপনার Telegram অ্যাপের ভাষা অবশ্যই রাশিয়ান (Русский) হতে হবে। শুধু Telegram-এর ভাষা বদলাবে — মিনি অ্যাপের ভাষা আগের মতোই থাকবে।",
       change_btn: "Telegram-এর ভাষা বদলান",
@@ -14205,7 +14279,11 @@
       page_title: "स्पेशल टास्क", card_sub: "यहाँ ज़्यादा रिवॉर्ड कमाएँ", go: "जाएँ",
       hero_title: "टास्क पूरे करें, ज़्यादा कमाएँ", hero_sub: "हर टास्क पर +{n} TREASURE",
       notice_title: "ज़रूरी",
-      notice_text: "अगर आप किसी भी चैनल को छोड़ देते हैं, तो उससे मिले कॉइन आपके बैलेंस से काट लिए जाएँगे।",
+      notice_text: "कॉइन अनलॉक करने के लिए 24 घंटे तक जॉइन रहना ज़रूरी है। 24 घंटे से पहले 1 चैनल छोड़ने पर -15 कॉइन और टास्क के सभी चैनल छोड़ने पर पूरे टास्क के कॉइन कट जाएँगे। 24 घंटे बाद क्लेमेबल होने पर कॉइन नहीं कटेंगे।",
+      hold_label: "होल्ड बैलेंस", hold_sub: "24 घंटे बाद अनलॉक होगा", hold_in: "{t} में अनलॉक",
+      claimable_label: "क्लेमेबल", claim_btn: "क्लेम {n}", claim_empty: "क्लेम", claiming_btn: "क्लेम हो रहा है...",
+      toast_held: "⏳ +{n} TREASURE 24 घंटे के होल्ड में जुड़ा!",
+      toast_claimed: "🎉 +{n} TREASURE आपके बैलेंस में जुड़ गए!",
       req_title: "स्पेशल टास्क में जाने की शर्त",
       req_text: "आपके Telegram ऐप की भाषा रूसी (Русский) होनी ज़रूरी है। सिर्फ़ Telegram की भाषा बदलेगी — मिनी ऐप की भाषा वैसी ही रहेगी।",
       change_btn: "Telegram की भाषा बदलें",
@@ -14232,7 +14310,11 @@
       page_title: "Особое задание", card_sub: "Здесь большие награды", go: "Вперёд",
       hero_title: "Выполняй задания — получай больше", hero_sub: "+{n} TREASURE за каждое задание",
       notice_title: "Важно",
-      notice_text: "Если вы покинете любой канал, монеты, полученные за него, будут списаны с вашего баланса.",
+      notice_text: "Нужно оставаться подписанным 24 часа для разблокировки монет. Выход из 1 канала до 24ч спишет -15 монет (выход из всех каналов задания — всю награду). После 24ч разблокированные монеты не списываются.",
+      hold_label: "В холде", hold_sub: "Разблокируется через 24ч", hold_in: "Через {t}",
+      claimable_label: "Доступно", claim_btn: "Забрать {n}", claim_empty: "Забрать", claiming_btn: "Получение...",
+      toast_held: "⏳ +{n} TREASURE отправлено в холд на 24ч!",
+      toast_claimed: "🎉 +{n} TREASURE зачислено на баланс!",
       req_title: "Условие для входа в Особое задание",
       req_text: "Язык приложения Telegram должен быть русским (Русский). Меняется только язык Telegram — язык мини-приложения остаётся прежним.",
       change_btn: "Сменить язык Telegram",
@@ -14259,7 +14341,11 @@
       page_title: "مهمة خاصة", card_sub: "اربح مكافآت كبيرة هنا", go: "ابدأ",
       hero_title: "أكمل المهام واربح أكثر", hero_sub: "+{n} TREASURE لكل مهمة",
       notice_title: "مهم",
-      notice_text: "إذا غادرت أي قناة، سيتم خصم العملات التي ربحتها منها من رصيدك.",
+      notice_text: "يجب البقاء منضمًا لمدة 24 ساعة لفتح العملات. مغادرة قناة واحدة قبل 24 ساعة تخصم -15 عملة (ومغادرة كل قنوات المهمة تخصم مكافأة المهمة كاملة). بعد 24 ساعة تصبح متاحة للاستلام ولن تُخصم.",
+      hold_label: "الرصيد المعلّق", hold_sub: "يُفتح بعد 24 ساعة", hold_in: "يُفتح خلال {t}",
+      claimable_label: "قابل للاستلام", claim_btn: "استلام {n}", claim_empty: "استلام", claiming_btn: "جارٍ الاستلام...",
+      toast_held: "⏳ تمت إضافة +{n} TREASURE إلى الرصيد المعلّق لمدة 24 ساعة!",
+      toast_claimed: "🎉 تم استلام +{n} TREASURE إلى رصيدك!",
       req_title: "شرط دخول المهمة الخاصة",
       req_text: "يجب أن تكون لغة تطبيق تيليجرام هي الروسية (Русский). تتغير لغة تيليجرام فقط — أما لغة التطبيق المصغّر فتبقى كما هي.",
       change_btn: "تغيير لغة تيليجرام",
@@ -14293,7 +14379,7 @@
     return s;
   }
 
-  var stState = { status: "idle", loadedAt: 0, tasks: [], opened: {}, bad: {}, busy: {}, done: {}, reward: 60 };
+  var stState = { status: "idle", loadedAt: 0, tasks: [], opened: {}, bad: {}, busy: {}, done: {}, reward: 60, holdBalance: 0, claimableBalance: 0, nextUnlockAt: null, claimingUnlocked: false };
   var ST_ICONS = { channel: "📢", bot: "🤖", other: "✨" };
 
   function getTelegramAppLang() {
@@ -14415,6 +14501,8 @@
         '</div>';
     }
 
+    renderSpecialBalances();
+
     var ru = stIsRu();
 
     // Requirements card: only for users whose Telegram language is NOT Russian
@@ -14502,12 +14590,97 @@
     box.innerHTML = html;
   }
 
+  function stFormatUnlockLeft(ts) {
+    if (!ts) return st("hold_sub");
+    var diff = ts - Date.now();
+    if (diff <= 0) return st("hold_sub");
+    var mins = Math.ceil(diff / 60000);
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    var timeStr = h > 0 ? (h + "h " + m + "m") : (m + "m");
+    return st("hold_in", { t: timeStr });
+  }
+
+  function renderSpecialBalances() {
+    var box = document.getElementById("stBalances");
+    if (!box) return;
+    var holdAmt = Number(stState.holdBalance) || 0;
+    var claimAmt = Number(stState.claimableBalance) || 0;
+    var canClaim = claimAmt > 0 && !stState.claimingUnlocked;
+    var holdSub = holdAmt > 0 && stState.nextUnlockAt ? stFormatUnlockLeft(stState.nextUnlockAt) : st("hold_sub");
+    var btnLabel = stState.claimingUnlocked
+      ? st("claiming_btn")
+      : (claimAmt > 0 ? st("claim_btn", { n: claimAmt }) : st("claim_empty"));
+
+    box.innerHTML =
+      '<div class="st-balances-row">' +
+        '<div class="st-bal-box st-bal-hold">' +
+          '<div class="st-bal-label">⏳ ' + escapeHtml(st("hold_label")) + '</div>' +
+          '<div class="st-bal-val">' + holdAmt + ' 🪙</div>' +
+          '<div class="st-bal-sub">' + escapeHtml(holdSub) + '</div>' +
+        '</div>' +
+        '<div class="st-bal-box st-bal-claim">' +
+          '<div class="st-bal-label">✅ ' + escapeHtml(st("claimable_label")) + '</div>' +
+          '<div class="st-bal-val">' + claimAmt + ' 🪙</div>' +
+          '<button type="button" class="st-claim-pill-btn" id="stClaimUnlockedBtn"' + (canClaim ? '' : ' disabled') + '>' + escapeHtml(btnLabel) + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var btn = document.getElementById("stClaimUnlockedBtn");
+    if (btn) btn.addEventListener("click", claimUnlockedSpecialBalance);
+  }
+
+  function applyHoldSummary(d) {
+    if (!d || typeof d !== "object") return;
+    if (typeof d.holdBalance === "number") stState.holdBalance = d.holdBalance;
+    if (typeof d.claimableBalance === "number") stState.claimableBalance = d.claimableBalance;
+    if (d.nextUnlockAt !== undefined) stState.nextUnlockAt = d.nextUnlockAt;
+  }
+
+  function loadSpecialHolds() {
+    fetch("/api/tasks?action=tgrass_holds", {
+      headers: { "X-Telegram-Init-Data": initData }
+    }).then(handleResponse).then(function(res) {
+      if (res && res.data && res.data.ok) {
+        applyHoldSummary(res.data);
+        renderSpecialBalances();
+      }
+    }).catch(function() {});
+  }
+
+  function claimUnlockedSpecialBalance() {
+    if (stState.claimingUnlocked || (Number(stState.claimableBalance) || 0) <= 0) return;
+    stState.claimingUnlocked = true;
+    renderSpecialBalances();
+    fetch("/api/tasks", {
+      method: "POST",
+      headers: getClientHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "tgrass_claim_unlocked" })
+    }).then(handleResponse).then(function(res) {
+      stState.claimingUnlocked = false;
+      var d = (res && res.data) || {};
+      applyHoldSummary(d);
+      if (d.ok) {
+        if (typeof d.newBalance === "number") { user.balance = d.newBalance; renderBalance(); }
+        showToast(st("toast_claimed", { n: d.claimed || 0 }));
+      } else {
+        showToast(d.error || st("toast_err"));
+      }
+      renderSpecialBalances();
+    }).catch(function() {
+      stState.claimingUnlocked = false;
+      showToast(st("toast_err"));
+      renderSpecialBalances();
+    });
+  }
+
   function loadSpecialTasks() {
     stState.status = "loading";
     renderSpecialPage();
     fetch("/api/tasks?action=tgrass_offers", {
       headers: { "X-Telegram-Init-Data": initData }
     }).then(handleResponse).then(function(res) {
+      if (res && res.data) applyHoldSummary(res.data);
       if (!res || !res.ok || !res.data || !res.data.ok) {
         stState.status = "error";
         renderSpecialPage();
@@ -14544,8 +14717,9 @@
       stState.busy[task.token] = false;
       var d = (res && res.data) || {};
       if (d.ok) {
+        applyHoldSummary(d);
         if (typeof d.newBalance === "number") { user.balance = d.newBalance; renderBalance(); }
-        showToast(st("toast_reward", { n: d.reward || task.reward }));
+        showToast(d.held ? st("toast_held", { n: d.reward || task.reward }) : st("toast_reward", { n: d.reward || task.reward }));
         stState.done[task.token] = true;
         renderSpecialPage();
         setTimeout(function() {
@@ -14596,10 +14770,12 @@
       if (stState.status !== "ok" || (Date.now() - stState.loadedAt) > 30000) {
         loadSpecialTasks();
       } else {
+        loadSpecialHolds();
         renderSpecialPage();
       }
     } else {
       stState.status = "idle";
+      loadSpecialHolds();
       renderSpecialPage();
       stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask");
     }

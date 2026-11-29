@@ -164,6 +164,7 @@ const apiHandlers = {
   emoji: require("./api/emoji"),
   referral: require("./api/referral"),
   tasks: require("./api/tasks"),
+  tgrassWebhook: require("./api/tgrass-webhook"),
   upgrade: require("./api/upgrade"),
   user: require("./api/user"),
   wallet: require("./api/wallet"),
@@ -177,6 +178,7 @@ app.all("/api/s2s-reward", apiHandlers.ads);
 app.all("/api/adsgram", apiHandlers.ads);
 app.all("/api/reward", apiHandlers.ads);
 app.all("/api/verify-channel", apiHandlers.tasks);
+app.all("/api/tgrass-webhook", apiHandlers.tgrassWebhook);
 app.all("/api/setup-indexes", apiHandlers.admin);
 
 // Dynamic API Route Dispatcher
@@ -402,6 +404,12 @@ try {
       // 3. Maintenance purges
       await purgeExpiredCompletedTasks(db.collection("tasks")).catch(() => {});
       await purgeAllExcessWithdrawals(db.collection("withdrawals")).catch(() => {});
+
+      // 3b. Periodic Tgrass Special Task Hold check (24h unlock cleanup + /check unsubscribe penalties)
+      try {
+        const { runPeriodicTgrassHoldCheck } = require("./lib/tgrassHold");
+        await runPeriodicTgrassHoldCheck(db, 25).catch(() => {});
+      } catch (_) {}
 
       // 4. Check pending on-chain TON deposits for user-promoted tasks
       const tasksCol = db.collection("tasks");
