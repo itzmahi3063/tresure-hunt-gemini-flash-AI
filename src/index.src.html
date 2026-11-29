@@ -6244,6 +6244,322 @@
     transform: scale(1);
   }
 
+  /* ========================================================
+     SPECIAL TASK PAGE (quest-board style)
+     ======================================================== */
+  .st-page {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--bg);
+    display: none;
+    flex-direction: column;
+  }
+  .st-page.open {
+    display: flex;
+    animation: stSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes stSlideIn {
+    from { opacity: 0; transform: translateX(22px); }
+    to { opacity: 1; transform: none; }
+  }
+  .st-topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px 14px;
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .st-back {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--sub-box-bg);
+    color: var(--text);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0 0 3px 0;
+  }
+  body.lang-rtl .st-back { transform: scaleX(-1); }
+  .st-topbar-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .st-topbar-chip {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 100px;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    box-shadow: 0 4px 12px var(--accent-glow);
+    flex-shrink: 0;
+  }
+  .st-scroll {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px)) 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .st-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 16px 18px;
+    background: var(--balance-gradient);
+    color: var(--balance-text);
+    box-shadow: 0 8px 22px var(--accent-glow);
+  }
+  .st-hero::after {
+    content: "⭐";
+    position: absolute;
+    inset-inline-end: -6px;
+    top: -14px;
+    font-size: 84px;
+    opacity: 0.16;
+    transform: rotate(14deg);
+  }
+  .st-hero-title { font-size: 15px; font-weight: 800; }
+  .st-hero-sub { font-size: 12.5px; font-weight: 700; margin-top: 4px; color: var(--balance-sub); }
+  .st-notice {
+    display: flex;
+    gap: 11px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.28);
+    border-inline-start: 4px solid #ef4444;
+  }
+  .st-notice-ico { font-size: 20px; line-height: 1.2; flex-shrink: 0; }
+  .st-notice-title { font-size: 12.5px; font-weight: 800; color: #ef4444; margin-bottom: 2px; }
+  .st-notice-text { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.5; }
+  .st-req {
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-inline-start: 4px solid #2f8bff;
+  }
+  .st-req-head { font-size: 13px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+  .st-req-text { font-size: 12.5px; color: var(--text-dim); line-height: 1.55; margin-bottom: 12px; }
+  .st-req-restart {
+    font-size: 12.5px;
+    line-height: 1.5;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(47, 139, 255, 0.1);
+    border: 1px dashed rgba(47, 139, 255, 0.45);
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  .st-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: none;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px var(--accent-glow);
+    font-family: inherit;
+  }
+  .st-btn:active { transform: scale(0.98); }
+  .st-state {
+    text-align: center;
+    padding: 30px 12px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+  .st-state-ico { font-size: 32px; margin-bottom: 8px; }
+  .st-state-title { font-size: 14px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+  .st-spin {
+    margin: 0 auto 10px auto;
+    width: 24px;
+    height: 24px;
+    border: 3px solid rgba(32, 184, 163, 0.2);
+    border-top-color: #20b8a3;
+    border-radius: 50%;
+    animation: stSpin 0.7s linear infinite;
+  }
+  @keyframes stSpin { to { transform: rotate(360deg); } }
+  .st-task {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 14px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .st-task.st-task-done { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.07); }
+  .st-task.st-task-out { opacity: 0; transform: scale(0.96); }
+  .st-task-head { display: flex; align-items: center; gap: 10px; }
+  .st-task-no {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .st-task-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 800; color: var(--text); }
+  .st-task-reward {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--accent);
+    background: var(--pill-bg);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 100px;
+    white-space: nowrap;
+  }
+  .st-progress { height: 6px; border-radius: 100px; background: var(--sub-box-bg); margin: 12px 0 5px 0; overflow: hidden; }
+  .st-progress-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, #4ee0cb, #1db8a2); transition: width 0.3s ease; }
+  .st-progress-txt { font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 10px; }
+  .st-items { display: flex; flex-direction: column; gap: 8px; }
+  .st-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 11px;
+    border-radius: 14px;
+    background: var(--sub-box-bg);
+    border: 1px solid var(--border);
+  }
+  .st-item.st-opened { border-color: rgba(34, 197, 94, 0.45); }
+  .st-item.st-bad { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.07); }
+  .st-item-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .st-kind-channel .st-item-ico { background: rgba(47, 139, 255, 0.14); }
+  .st-kind-bot .st-item-ico { background: rgba(138, 92, 255, 0.15); }
+  .st-kind-other .st-item-ico { background: rgba(255, 161, 90, 0.2); }
+  .st-item-main { flex: 1; min-width: 0; }
+  .st-item-label { font-size: 13.5px; font-weight: 800; color: var(--text); }
+  .st-item-name {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .st-item-state { font-size: 10.5px; font-weight: 800; margin-top: 2px; }
+  .st-opened .st-item-state { color: #16a34a; }
+  .st-bad .st-item-state { color: #ef4444; }
+  .st-item-btn {
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid #99e6d7;
+    background: #e2f6f4;
+    color: #149c85;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  [data-theme="dark"] .st-item-btn { background: rgba(39, 212, 188, 0.12); border-color: rgba(39, 212, 188, 0.3); }
+  .st-opened .st-item-btn { background: transparent; border-color: var(--border); color: var(--text-dim); }
+  .st-item-btn:active { transform: scale(0.95); }
+  .st-verify-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: none;
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    box-shadow: 0 4px 14px var(--accent-glow);
+  }
+  .st-verify-btn.st-locked { background: var(--sub-box-bg); color: var(--text-dim); box-shadow: none; border: 1px solid var(--border); }
+  .st-verify-btn.st-ok { background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%); box-shadow: 0 4px 14px rgba(34, 197, 94, 0.3); }
+  .st-verify-btn:disabled { opacity: 0.75; cursor: default; }
+  .st-verify-btn:active:not(:disabled) { transform: scale(0.98); }
+  /* Telegram-language popup (re-uses the Language popup look) */
+  .st-lang-ico { font-size: 38px; text-align: center; margin: 4px 0 10px 0; }
+  .st-lang-warn {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin-bottom: 14px;
+  }
+  .st-req-badge {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #fff;
+    background: #00b4d8;
+    padding: 4px 9px;
+    border-radius: 100px;
+  }
+  .st-lang-note { font-size: 12px; color: #8ba2b5; line-height: 1.5; margin-top: 14px; text-align: center; }
+  .st-lang-text { font-size: 13.5px; color: #cbd5e1; line-height: 1.6; text-align: center; margin-bottom: 16px; }
+  .st-lang-title-c { font-size: 18px; font-weight: 800; color: #fff; text-align: center; margin-bottom: 8px; }
+
+  .st-card-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--text, #0e2029);
+    letter-spacing: -0.2px;
+  }
+  .st-card-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .st-card-go {
+    padding: 8px 18px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #4ee0cb 0%, #1db8a2 100%);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px var(--accent-glow);
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  .st-card-go:active { transform: scale(0.96); }
+
   /* Terms & Conditions Modal */
   .terms-modal-overlay {
     position: fixed;
@@ -7328,6 +7644,17 @@
       </div>
       <div class="ad-missions-body" id="adMissionsBody">
         <div class="ad-missions-skeleton" id="adMissionsSkeleton"></div>
+      </div>
+    </div>
+
+    <!-- Special Task Box (Tgrass) - below Ad Missions -->
+    <div class="ad-missions-container" id="specialTaskCard">
+      <div class="ad-missions-header" style="margin-bottom:0;gap:12px;">
+        <div>
+          <div class="st-card-title" id="specialTaskCardTitle">⭐ Special Task</div>
+          <div class="st-card-sub" id="specialTaskCardSub">Earn High Rewards here</div>
+        </div>
+        <button type="button" class="st-card-go" id="specialTaskGoBtn"><span id="specialTaskGoTxt">Go</span> ➔</button>
       </div>
     </div>
 
@@ -8608,6 +8935,22 @@
       </div>
     </div>
   </div>
+
+  <!-- Special Task Page (full screen) + Telegram-language popup -->
+  <div class="st-page" id="specialTaskPage">
+    <div class="st-topbar">
+      <button type="button" class="st-back" id="stBackBtn" aria-label="Back">‹</button>
+      <div class="st-topbar-title" id="stTopTitle">Special Task</div>
+      <div class="st-topbar-chip" id="stTopChip">+60</div>
+    </div>
+    <div class="st-scroll">
+      <div id="stHero"></div>
+      <div id="stNotice"></div>
+      <div id="stRequirement"></div>
+      <div id="stTasks"></div>
+    </div>
+  </div>
+  <div class="lang-modal-overlay" id="stLangPopup"></div>
 
   <!-- Terms & Conditions Modal -->
   <div id="termsModal" class="terms-modal-overlay" style="display: none;">
@@ -10377,6 +10720,7 @@
     var adMissionsTitle = document.querySelector(".ad-missions-title");
     if (adMissionsTitle) adMissionsTitle.textContent = t("ad_missions_title");
     if (typeof renderAdMissions === "function") renderAdMissions();
+    if (typeof refreshSpecialTaskTexts === "function") refreshSpecialTaskTexts();
 
     // Lucky Wheel Modal
     var spinModalTitle = document.querySelector("#spinWheelModal .modal-title");
@@ -13797,6 +14141,531 @@
       }
     });
   }
+
+  // ========================================================
+  // SPECIAL TASK (Tgrass bundles) - Task N = Channel 1-2 + BOT 1-2 + Other 1-2
+  // Gate: Telegram app language must be Russian (Mini App language is NOT touched).
+  // ========================================================
+  var ST_I18N = {
+    en: {
+      page_title: "Special Task", card_sub: "Earn High Rewards here", go: "Go",
+      hero_title: "Complete tasks, earn big", hero_sub: "+{n} TREASURE for every completed task",
+      notice_title: "Important",
+      notice_text: "If you leave any channel, the coins you earned from it will be deducted from your balance.",
+      req_title: "Requirement to enter Special Task",
+      req_text: "Your Telegram app language must be Russian (Русский). Only Telegram's language changes — your Mini App language stays the same.",
+      change_btn: "Change Telegram language",
+      popup_title: "Language", popup_sub: "Special Task requires your Telegram language to be Russian",
+      popup_note: "Only your Telegram language changes. Your Mini App language will stay the same.",
+      required: "Required",
+      changed_again: "Your Telegram language was changed. Please set it to Russian again to continue.",
+      restart_title: "Restart your Telegram",
+      restart_text: "After you confirm the language change, fully close and reopen Telegram, then open Special Task again.",
+      ok_btn: "Got it", task: "Task",
+      kind_channel: "Channel", kind_bot: "BOT", kind_other: "Other",
+      btn_join: "Join", btn_start: "Start", btn_open: "Open",
+      opened: "Opened", not_joined: "Not confirmed", progress: "{a}/{b} opened",
+      verify: "Verify & Claim", checking: "Checking...", claimed: "Claimed",
+      loading: "Loading Special Tasks...", empty_title: "No Special Tasks Available",
+      empty_sub: "Check back again soon for more high-reward tasks!",
+      load_error: "Could not load Special Tasks. Please try again.", retry: "Retry",
+      toast_open_all: "Open every item of this task first",
+      toast_not_joined: "Not confirmed yet. Join every channel and start every bot of this task.",
+      toast_reward: "🎉 +{n} TREASURE Coins earned!",
+      toast_expired: "Task expired. Refreshing...", toast_err: "Verification error. Please try again."
+    },
+    bn: {
+      page_title: "বিশেষ টাস্ক", card_sub: "এখানে বেশি রিওয়ার্ড জিতুন", go: "যান",
+      hero_title: "টাস্ক করুন, বেশি আয় করুন", hero_sub: "প্রতিটি টাস্কে +{n} TREASURE",
+      notice_title: "গুরুত্বপূর্ণ",
+      notice_text: "আপনি যদি কোনো চ্যানেল থেকে লিভ নেন, তাহলে সেখান থেকে পাওয়া কয়েন আপনার ব্যালেন্স থেকে কেটে নেওয়া হবে।",
+      req_title: "বিশেষ টাস্কে ঢোকার শর্ত",
+      req_text: "আপনার Telegram অ্যাপের ভাষা অবশ্যই রাশিয়ান (Русский) হতে হবে। শুধু Telegram-এর ভাষা বদলাবে — মিনি অ্যাপের ভাষা আগের মতোই থাকবে।",
+      change_btn: "Telegram-এর ভাষা বদলান",
+      popup_title: "ভাষা", popup_sub: "বিশেষ টাস্ক করতে Telegram-এর ভাষা রাশিয়ান হতে হবে",
+      popup_note: "শুধু Telegram-এর ভাষা বদলাবে। মিনি অ্যাপের ভাষা একই থাকবে।",
+      required: "বাধ্যতামূলক",
+      changed_again: "আপনি Telegram-এর ভাষা বদলে ফেলেছেন। চালিয়ে যেতে আবার রাশিয়ান সেট করুন।",
+      restart_title: "Telegram রিস্টার্ট করুন",
+      restart_text: "ভাষা পরিবর্তন নিশ্চিত করার পর Telegram পুরোপুরি বন্ধ করে আবার খুলুন, তারপর আবার বিশেষ টাস্কে ঢুকুন।",
+      ok_btn: "বুঝেছি", task: "টাস্ক",
+      kind_channel: "চ্যানেল", kind_bot: "বট", kind_other: "অন্যান্য",
+      btn_join: "জয়েন", btn_start: "স্টার্ট", btn_open: "ওপেন",
+      opened: "ওপেন হয়েছে", not_joined: "নিশ্চিত হয়নি", progress: "{a}/{b} ওপেন হয়েছে",
+      verify: "ভেরিফাই ও ক্লেইম", checking: "যাচাই হচ্ছে...", claimed: "ক্লেইম হয়েছে",
+      loading: "বিশেষ টাস্ক লোড হচ্ছে...", empty_title: "কোনো বিশেষ টাস্ক নেই",
+      empty_sub: "বেশি রিওয়ার্ডের নতুন টাস্কের জন্য একটু পরে আবার দেখুন!",
+      load_error: "বিশেষ টাস্ক লোড করা যায়নি। আবার চেষ্টা করুন।", retry: "আবার চেষ্টা",
+      toast_open_all: "আগে এই টাস্কের সবগুলো আইটেম ওপেন করুন",
+      toast_not_joined: "এখনো নিশ্চিত হয়নি। এই টাস্কের সব চ্যানেলে জয়েন ও সব বট স্টার্ট করুন।",
+      toast_reward: "🎉 +{n} TREASURE কয়েন পেয়েছেন!",
+      toast_expired: "টাস্কের মেয়াদ শেষ। রিফ্রেশ হচ্ছে...", toast_err: "যাচাইয়ে সমস্যা হয়েছে। আবার চেষ্টা করুন।"
+    },
+    hi: {
+      page_title: "स्पेशल टास्क", card_sub: "यहाँ ज़्यादा रिवॉर्ड कमाएँ", go: "जाएँ",
+      hero_title: "टास्क पूरे करें, ज़्यादा कमाएँ", hero_sub: "हर टास्क पर +{n} TREASURE",
+      notice_title: "ज़रूरी",
+      notice_text: "अगर आप किसी भी चैनल को छोड़ देते हैं, तो उससे मिले कॉइन आपके बैलेंस से काट लिए जाएँगे।",
+      req_title: "स्पेशल टास्क में जाने की शर्त",
+      req_text: "आपके Telegram ऐप की भाषा रूसी (Русский) होनी ज़रूरी है। सिर्फ़ Telegram की भाषा बदलेगी — मिनी ऐप की भाषा वैसी ही रहेगी।",
+      change_btn: "Telegram की भाषा बदलें",
+      popup_title: "भाषा", popup_sub: "स्पेशल टास्क के लिए Telegram की भाषा रूसी होनी चाहिए",
+      popup_note: "सिर्फ़ Telegram की भाषा बदलेगी। मिनी ऐप की भाषा वही रहेगी।",
+      required: "ज़रूरी",
+      changed_again: "आपने Telegram की भाषा बदल दी है। जारी रखने के लिए इसे फिर से रूसी करें।",
+      restart_title: "Telegram रीस्टार्ट करें",
+      restart_text: "भाषा बदलने की पुष्टि करने के बाद Telegram को पूरी तरह बंद करके फिर खोलें, फिर दोबारा स्पेशल टास्क खोलें।",
+      ok_btn: "समझ गया", task: "टास्क",
+      kind_channel: "चैनल", kind_bot: "बॉट", kind_other: "अन्य",
+      btn_join: "जॉइन", btn_start: "स्टार्ट", btn_open: "खोलें",
+      opened: "खोला गया", not_joined: "पुष्टि नहीं हुई", progress: "{a}/{b} खोले गए",
+      verify: "वेरिफ़ाई और क्लेम", checking: "जाँच हो रही है...", claimed: "क्लेम हो गया",
+      loading: "स्पेशल टास्क लोड हो रहे हैं...", empty_title: "कोई स्पेशल टास्क उपलब्ध नहीं",
+      empty_sub: "ज़्यादा रिवॉर्ड वाले नए टास्क के लिए थोड़ी देर बाद देखें!",
+      load_error: "स्पेशल टास्क लोड नहीं हो सके। फिर कोशिश करें।", retry: "फिर कोशिश करें",
+      toast_open_all: "पहले इस टास्क के सभी आइटम खोलें",
+      toast_not_joined: "अभी पुष्टि नहीं हुई। इस टास्क के सभी चैनल जॉइन करें और सभी बॉट स्टार्ट करें।",
+      toast_reward: "🎉 +{n} TREASURE कॉइन मिले!",
+      toast_expired: "टास्क की अवधि समाप्त। रिफ़्रेश हो रहा है...", toast_err: "जाँच में त्रुटि। फिर कोशिश करें।"
+    },
+    ru: {
+      page_title: "Особое задание", card_sub: "Здесь большие награды", go: "Вперёд",
+      hero_title: "Выполняй задания — получай больше", hero_sub: "+{n} TREASURE за каждое задание",
+      notice_title: "Важно",
+      notice_text: "Если вы покинете любой канал, монеты, полученные за него, будут списаны с вашего баланса.",
+      req_title: "Условие для входа в Особое задание",
+      req_text: "Язык приложения Telegram должен быть русским (Русский). Меняется только язык Telegram — язык мини-приложения остаётся прежним.",
+      change_btn: "Сменить язык Telegram",
+      popup_title: "Язык", popup_sub: "Для особых заданий язык Telegram должен быть русским",
+      popup_note: "Меняется только язык Telegram. Язык мини-приложения останется прежним.",
+      required: "Обязательно",
+      changed_again: "Язык Telegram был изменён. Чтобы продолжить, снова выберите русский.",
+      restart_title: "Перезапустите Telegram",
+      restart_text: "После подтверждения смены языка полностью закройте и снова откройте Telegram, затем откройте «Особое задание».",
+      ok_btn: "Понятно", task: "Задание",
+      kind_channel: "Канал", kind_bot: "БОТ", kind_other: "Другое",
+      btn_join: "Подписаться", btn_start: "Запустить", btn_open: "Открыть",
+      opened: "Открыто", not_joined: "Не подтверждено", progress: "{a}/{b} открыто",
+      verify: "Проверить и получить", checking: "Проверка...", claimed: "Получено",
+      loading: "Загрузка заданий...", empty_title: "Нет доступных заданий",
+      empty_sub: "Загляните позже — скоро будут новые задания с высокой наградой!",
+      load_error: "Не удалось загрузить задания. Попробуйте снова.", retry: "Повторить",
+      toast_open_all: "Сначала откройте все пункты этого задания",
+      toast_not_joined: "Пока не подтверждено. Подпишитесь на все каналы и запустите всех ботов этого задания.",
+      toast_reward: "🎉 +{n} TREASURE монет получено!",
+      toast_expired: "Задание устарело. Обновляем...", toast_err: "Ошибка проверки. Попробуйте снова."
+    },
+    ar: {
+      page_title: "مهمة خاصة", card_sub: "اربح مكافآت كبيرة هنا", go: "ابدأ",
+      hero_title: "أكمل المهام واربح أكثر", hero_sub: "+{n} TREASURE لكل مهمة",
+      notice_title: "مهم",
+      notice_text: "إذا غادرت أي قناة، سيتم خصم العملات التي ربحتها منها من رصيدك.",
+      req_title: "شرط دخول المهمة الخاصة",
+      req_text: "يجب أن تكون لغة تطبيق تيليجرام هي الروسية (Русский). تتغير لغة تيليجرام فقط — أما لغة التطبيق المصغّر فتبقى كما هي.",
+      change_btn: "تغيير لغة تيليجرام",
+      popup_title: "اللغة", popup_sub: "تتطلب المهمة الخاصة أن تكون لغة تيليجرام الروسية",
+      popup_note: "تتغير لغة تيليجرام فقط. ستبقى لغة التطبيق المصغّر كما هي.",
+      required: "مطلوب",
+      changed_again: "تم تغيير لغة تيليجرام. يرجى ضبطها على الروسية مجددًا للمتابعة.",
+      restart_title: "أعد تشغيل تيليجرام",
+      restart_text: "بعد تأكيد تغيير اللغة، أغلق تيليجرام بالكامل ثم افتحه من جديد، وبعدها افتح المهمة الخاصة مرة أخرى.",
+      ok_btn: "حسنًا", task: "المهمة",
+      kind_channel: "قناة", kind_bot: "بوت", kind_other: "أخرى",
+      btn_join: "انضم", btn_start: "ابدأ", btn_open: "افتح",
+      opened: "تم الفتح", not_joined: "لم يتم التأكيد", progress: "{a}/{b} تم فتحها",
+      verify: "تحقق واستلم", checking: "جارٍ التحقق...", claimed: "تم الاستلام",
+      loading: "جارٍ تحميل المهام الخاصة...", empty_title: "لا توجد مهام خاصة متاحة",
+      empty_sub: "عد قريبًا للمزيد من المهام ذات المكافآت العالية!",
+      load_error: "تعذّر تحميل المهام الخاصة. حاول مرة أخرى.", retry: "إعادة المحاولة",
+      toast_open_all: "افتح جميع عناصر هذه المهمة أولًا",
+      toast_not_joined: "لم يتم التأكيد بعد. انضم إلى كل القنوات وابدأ كل البوتات في هذه المهمة.",
+      toast_reward: "🎉 تم ربح +{n} عملة TREASURE!",
+      toast_expired: "انتهت صلاحية المهمة. جارٍ التحديث...", toast_err: "خطأ في التحقق. حاول مرة أخرى."
+    }
+  };
+
+  function st(key, vars) {
+    var d = ST_I18N[currentLang] || ST_I18N.en;
+    var s = (d[key] !== undefined) ? d[key] : ((ST_I18N.en[key] !== undefined) ? ST_I18N.en[key] : key);
+    if (vars) {
+      Object.keys(vars).forEach(function(k) { s = s.split("{" + k + "}").join(String(vars[k])); });
+    }
+    return s;
+  }
+
+  var stState = { status: "idle", loadedAt: 0, tasks: [], opened: {}, bad: {}, busy: {}, done: {}, reward: 60 };
+  var ST_ICONS = { channel: "📢", bot: "🤖", other: "✨" };
+
+  function getTelegramAppLang() {
+    try {
+      var u = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
+      return u && u.language_code ? String(u.language_code).toLowerCase() : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function stIsRu() { return getTelegramAppLang() === "ru"; }
+
+  function stFlagKey(name) {
+    var uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "me";
+    return "st_" + name + "_" + uid;
+  }
+  function stGetFlag(name) { try { return localStorage.getItem(stFlagKey(name)) === "1"; } catch (e) { return false; } }
+  function stSetFlag(name, on) {
+    try { if (on) localStorage.setItem(stFlagKey(name), "1"); else localStorage.removeItem(stFlagKey(name)); } catch (e) {}
+  }
+
+  function stOpenLink(link) {
+    if (!link) return;
+    try {
+      if (tg && tg.openTelegramLink && (link.indexOf("t.me") !== -1 || link.charAt(0) === "@")) {
+        tg.openTelegramLink(link.indexOf("http") === 0 ? link : ("https://t.me/" + link.replace(/^@/, "")));
+      } else if (tg && tg.openLink) {
+        tg.openLink(link);
+      } else {
+        window.open(link, "_blank");
+      }
+    } catch (e) {
+      try { window.open(link, "_blank"); } catch (e2) {}
+    }
+  }
+
+  // ---- Telegram-language popup (same look as the Language popup) ----
+  function stShowLangPopup(mode) {
+    var pop = document.getElementById("stLangPopup");
+    if (!pop) return;
+    var html;
+    if (mode === "restart") {
+      html =
+        '<div class="lang-modal-box">' +
+          '<div class="st-lang-ico">🔄</div>' +
+          '<div class="st-lang-title-c">' + escapeHtml(st("restart_title")) + '</div>' +
+          '<div class="st-lang-text">' + escapeHtml(st("restart_text")) + '</div>' +
+          '<button type="button" class="st-btn" id="stLangOkBtn">' + escapeHtml(st("ok_btn")) + '</button>' +
+        '</div>';
+    } else {
+      html =
+        '<div class="lang-modal-box">' +
+          '<div class="lang-header"><span class="lang-dot"></span><span class="lang-title">' + escapeHtml(st("popup_title")) + '</span></div>' +
+          '<div class="lang-subtitle" style="margin-bottom:14px;">' + escapeHtml(st("popup_sub")) + '</div>' +
+          (stGetFlag("was_ru") ? '<div class="st-lang-warn">⚠️ ' + escapeHtml(st("changed_again")) + '</div>' : '') +
+          '<div class="lang-options">' +
+            '<div class="lang-option-pill active" id="stLangRuRow">' +
+              '<span class="lang-name">Русский</span>' +
+              '<span class="st-req-badge">' + escapeHtml(st("required")) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="st-lang-note">' + escapeHtml(st("popup_note")) + '</div>' +
+        '</div>';
+    }
+    pop.innerHTML = html;
+    pop.style.display = "flex";
+
+    var ruRow = document.getElementById("stLangRuRow");
+    if (ruRow) ruRow.addEventListener("click", stChangeTelegramLang);
+    var okBtn = document.getElementById("stLangOkBtn");
+    if (okBtn) okBtn.addEventListener("click", stHideLangPopup);
+  }
+
+  function stHideLangPopup() {
+    var pop = document.getElementById("stLangPopup");
+    if (pop) { pop.style.display = "none"; pop.innerHTML = ""; }
+  }
+
+  // Changes ONLY the Telegram app language (Mini App language is untouched), then asks for a restart.
+  function stChangeTelegramLang() {
+    var url = "https://t.me/setlanguage/ru";
+    try {
+      if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+      else window.open(url, "_blank");
+    } catch (e) {}
+    stSetFlag("lang_pending", true);
+    stShowLangPopup("restart");
+    renderSpecialPage();
+  }
+
+  // ---- Page rendering ----
+  function renderSpecialPage() {
+    var page = document.getElementById("specialTaskPage");
+    if (!page) return;
+
+    var title = document.getElementById("stTopTitle");
+    if (title) title.textContent = "⭐ " + st("page_title");
+    var chip = document.getElementById("stTopChip");
+    if (chip) chip.textContent = "+" + stState.reward;
+
+    var hero = document.getElementById("stHero");
+    if (hero) {
+      hero.innerHTML =
+        '<div class="st-hero">' +
+          '<div class="st-hero-title">' + escapeHtml(st("hero_title")) + '</div>' +
+          '<div class="st-hero-sub">' + escapeHtml(st("hero_sub", { n: stState.reward })) + '</div>' +
+        '</div>';
+    }
+
+    // Top notice (always visible, in the Mini App language)
+    var notice = document.getElementById("stNotice");
+    if (notice) {
+      notice.innerHTML =
+        '<div class="st-notice">' +
+          '<div class="st-notice-ico">⚠️</div>' +
+          '<div><div class="st-notice-title">' + escapeHtml(st("notice_title")) + '</div>' +
+          '<div class="st-notice-text">' + escapeHtml(st("notice_text")) + '</div></div>' +
+        '</div>';
+    }
+
+    var ru = stIsRu();
+
+    // Requirements card: only for users whose Telegram language is NOT Russian
+    var req = document.getElementById("stRequirement");
+    if (req) {
+      if (ru) {
+        req.innerHTML = "";
+      } else {
+        var pending = stGetFlag("lang_pending");
+        req.innerHTML =
+          '<div class="st-req">' +
+            '<div class="st-req-head">🌐 ' + escapeHtml(st("req_title")) + '</div>' +
+            '<div class="st-req-text">' + escapeHtml(st("req_text")) + '</div>' +
+            (pending ? '<div class="st-req-restart">🔄 <b>' + escapeHtml(st("restart_title")) + '</b><br>' + escapeHtml(st("restart_text")) + '</div>' : '') +
+            '<button type="button" class="st-btn" id="stReqBtn">' + escapeHtml(st("change_btn")) + '</button>' +
+          '</div>';
+        var rb = document.getElementById("stReqBtn");
+        if (rb) rb.addEventListener("click", function() { stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask"); });
+      }
+    }
+
+    var box = document.getElementById("stTasks");
+    if (!box) return;
+    if (!ru) { box.innerHTML = ""; return; }
+
+    if (stState.status === "loading" || stState.status === "idle") {
+      box.innerHTML = '<div class="st-state"><div class="st-spin"></div><div>' + escapeHtml(st("loading")) + '</div></div>';
+      return;
+    }
+    if (stState.status === "error") {
+      box.innerHTML =
+        '<div class="st-state"><div class="st-state-ico">⚠️</div><div>' + escapeHtml(st("load_error")) + '</div>' +
+        '<button type="button" class="st-btn" id="stRetryBtn" style="margin-top:14px;max-width:200px;">' + escapeHtml(st("retry")) + '</button></div>';
+      var rt = document.getElementById("stRetryBtn");
+      if (rt) rt.addEventListener("click", loadSpecialTasks);
+      return;
+    }
+    if (!stState.tasks.length) {
+      box.innerHTML =
+        '<div class="st-state"><div class="st-state-ico">🎉</div><div class="st-state-title">' + escapeHtml(st("empty_title")) + '</div>' +
+        '<div>' + escapeHtml(st("empty_sub")) + '</div></div>';
+      return;
+    }
+
+    var html = "";
+    stState.tasks.forEach(function(task, ti) {
+      var total = task.items.length;
+      var openedCount = task.items.filter(function(it) { return stState.opened[it.offerId]; }).length;
+      var allOpened = openedCount === total;
+      var isDone = !!stState.done[task.token];
+      var isBusy = !!stState.busy[task.token];
+
+      html += '<div class="st-task' + (isDone ? ' st-task-done' : '') + (task._out ? ' st-task-out' : '') + '">' +
+        '<div class="st-task-head">' +
+          '<div class="st-task-no">' + (ti + 1) + '</div>' +
+          '<div class="st-task-title">' + escapeHtml(st("task")) + ' ' + (ti + 1) + '</div>' +
+          '<div class="st-task-reward">+' + task.reward + ' TREASURE</div>' +
+        '</div>' +
+        '<div class="st-progress"><div class="st-progress-fill" style="width:' + Math.round((openedCount / total) * 100) + '%"></div></div>' +
+        '<div class="st-progress-txt">' + escapeHtml(st("progress", { a: openedCount, b: total })) + '</div>' +
+        '<div class="st-items">';
+
+      task.items.forEach(function(it, ii) {
+        var opened = !!stState.opened[it.offerId];
+        var bad = !!stState.bad[it.offerId];
+        var btnKey = it.kind === "bot" ? "btn_start" : (it.kind === "channel" ? "btn_join" : "btn_open");
+        html += '<div class="st-item st-kind-' + it.kind + (opened && !bad ? ' st-opened' : '') + (bad ? ' st-bad' : '') + '">' +
+          '<div class="st-item-ico">' + (ST_ICONS[it.kind] || "✨") + '</div>' +
+          '<div class="st-item-main">' +
+            '<div class="st-item-label">' + escapeHtml(st("kind_" + it.kind)) + ' ' + it.index + '</div>' +
+            (it.name ? '<div class="st-item-name">' + escapeHtml(it.name) + '</div>' : '') +
+            (bad ? '<div class="st-item-state">✕ ' + escapeHtml(st("not_joined")) + '</div>'
+                 : (opened ? '<div class="st-item-state">✓ ' + escapeHtml(st("opened")) + '</div>' : '')) +
+          '</div>' +
+          '<button type="button" class="st-item-btn" data-task="' + ti + '" data-item="' + ii + '"' + (isDone ? ' disabled' : '') + '>' + escapeHtml(st(btnKey)) + '</button>' +
+        '</div>';
+      });
+
+      html += '</div>' +
+        '<button type="button" class="st-verify-btn' + (isDone ? ' st-ok' : (allOpened ? '' : ' st-locked')) + '" data-task="' + ti + '"' + ((isBusy || isDone) ? ' disabled' : '') + '>' +
+          (isDone ? '✓ ' + escapeHtml(st("claimed")) : (isBusy ? escapeHtml(st("checking")) : escapeHtml(st("verify")))) +
+        '</button>' +
+      '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  function loadSpecialTasks() {
+    stState.status = "loading";
+    renderSpecialPage();
+    fetch("/api/tasks?action=tgrass_offers", {
+      headers: { "X-Telegram-Init-Data": initData }
+    }).then(handleResponse).then(function(res) {
+      if (!res || !res.ok || !res.data || !res.data.ok) {
+        stState.status = "error";
+        renderSpecialPage();
+        return;
+      }
+      stState.tasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
+      if (typeof res.data.reward === "number") stState.reward = res.data.reward;
+      stState.opened = {};
+      stState.bad = {};
+      stState.busy = {};
+      stState.done = {};
+      stState.status = "ok";
+      stState.loadedAt = Date.now();
+      renderSpecialPage();
+    }).catch(function() {
+      stState.status = "error";
+      renderSpecialPage();
+    });
+  }
+
+  function claimSpecialTask(ti) {
+    var task = stState.tasks[ti];
+    if (!task || stState.busy[task.token] || stState.done[task.token]) return;
+    var allOpened = task.items.every(function(it) { return stState.opened[it.offerId]; });
+    if (!allOpened) { showToast(st("toast_open_all")); return; }
+
+    stState.busy[task.token] = true;
+    renderSpecialPage();
+    fetch("/api/tasks", {
+      method: "POST",
+      headers: getClientHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "tgrass_claim", taskToken: task.token })
+    }).then(handleResponse).then(function(res) {
+      stState.busy[task.token] = false;
+      var d = (res && res.data) || {};
+      if (d.ok) {
+        if (typeof d.newBalance === "number") { user.balance = d.newBalance; renderBalance(); }
+        showToast(st("toast_reward", { n: d.reward || task.reward }));
+        stState.done[task.token] = true;
+        renderSpecialPage();
+        setTimeout(function() {
+          task._out = true;
+          renderSpecialPage();
+          setTimeout(function() {
+            // remove the claimed task
+            stState.tasks = stState.tasks.filter(function(t) { return t !== task; });
+            delete stState.done[task.token]; delete stState.busy[task.token];
+            renderSpecialPage();
+          }, 420);
+        }, 1100);
+        return;
+      }
+      if (d.requireRussian) { renderSpecialPage(); return; }
+      if (d.expired) {
+        showToast(st("toast_expired"));
+        loadSpecialTasks();
+        return;
+      }
+      if (Array.isArray(d.results)) {
+        d.results.forEach(function(r) {
+          if (!r.subscribed) stState.bad[r.offerId] = true;
+          else delete stState.bad[r.offerId];
+        });
+        showToast(st("toast_not_joined"));
+      } else {
+        showToast(d.error || st("toast_err"));
+      }
+      renderSpecialPage();
+    }).catch(function() {
+      stState.busy[task.token] = false;
+      showToast(st("toast_err"));
+      renderSpecialPage();
+    });
+  }
+
+  function openSpecialTaskPage() {
+    var page = document.getElementById("specialTaskPage");
+    if (!page) return;
+    page.classList.add("open");
+
+    if (stIsRu()) {
+      stSetFlag("was_ru", true);
+      stSetFlag("lang_pending", false);
+      stHideLangPopup();
+      // Reuse the list if it was loaded a moment ago, otherwise refresh it
+      if (stState.status !== "ok" || (Date.now() - stState.loadedAt) > 30000) {
+        loadSpecialTasks();
+      } else {
+        renderSpecialPage();
+      }
+    } else {
+      stState.status = "idle";
+      renderSpecialPage();
+      stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask");
+    }
+  }
+
+  function closeSpecialTaskPage() {
+    var page = document.getElementById("specialTaskPage");
+    if (page) page.classList.remove("open");
+    stHideLangPopup();
+  }
+
+  function refreshSpecialTaskTexts() {
+    if (typeof ST_I18N === "undefined" || !ST_I18N || typeof stState === "undefined") return;
+    var t1 = document.getElementById("specialTaskCardTitle");
+    if (t1) t1.textContent = "⭐ " + st("page_title");
+    var t2 = document.getElementById("specialTaskCardSub");
+    if (t2) t2.textContent = st("card_sub");
+    var t3 = document.getElementById("specialTaskGoTxt");
+    if (t3) t3.textContent = st("go");
+    var page = document.getElementById("specialTaskPage");
+    if (page && page.classList.contains("open")) {
+      renderSpecialPage();
+      var pop = document.getElementById("stLangPopup");
+      if (pop && pop.style.display === "flex" && !stIsRu()) {
+        stShowLangPopup(stGetFlag("lang_pending") ? "restart" : "ask");
+      }
+    }
+  }
+
+  (function bindSpecialTaskPage() {
+    var goBtn = document.getElementById("specialTaskGoBtn");
+    var backBtn = document.getElementById("stBackBtn");
+    var tasksBox = document.getElementById("stTasks");
+    if (goBtn) goBtn.addEventListener("click", openSpecialTaskPage);
+    if (backBtn) backBtn.addEventListener("click", closeSpecialTaskPage);
+
+    var pop = document.getElementById("stLangPopup");
+    if (pop) {
+      pop.addEventListener("click", function(e) { if (e.target === pop) stHideLangPopup(); });
+    }
+
+    if (tasksBox) {
+      tasksBox.addEventListener("click", function(e) {
+        var verifyBtn = e.target.closest ? e.target.closest(".st-verify-btn") : null;
+        if (verifyBtn) {
+          claimSpecialTask(parseInt(verifyBtn.getAttribute("data-task"), 10));
+          return;
+        }
+        var itemBtn = e.target.closest ? e.target.closest(".st-item-btn") : null;
+        if (itemBtn) {
+          var ti = parseInt(itemBtn.getAttribute("data-task"), 10);
+          var ii = parseInt(itemBtn.getAttribute("data-item"), 10);
+          var task = stState.tasks[ti];
+          var item = task && task.items[ii];
+          if (!item) return;
+          stOpenLink(item.link);
+          stState.opened[item.offerId] = true;
+          delete stState.bad[item.offerId];
+          renderSpecialPage();
+        }
+      });
+    }
+    refreshSpecialTaskTexts();
+  })();
+
+
 
   // Safe HTML Escape Helper
   function escapeHtml(str) {
