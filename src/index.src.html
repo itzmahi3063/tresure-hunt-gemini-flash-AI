@@ -14613,7 +14613,7 @@
     }
   }
 
-  function stIsRu() { return getTelegramAppLang() === "ru"; }
+  function stIsRu() { return getTelegramAppLang().indexOf("ru") === 0; }
 
   function stFlagKey(name) {
     var uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "me";

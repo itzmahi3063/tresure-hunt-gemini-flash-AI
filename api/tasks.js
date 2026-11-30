@@ -351,11 +351,11 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
-      // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code === "ru"
+      // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code starting with "ru"
       if (req.query && req.query.action === "tgrass_offers") {
         const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
         const tgLang = String(tgUser.language_code || "").toLowerCase();
-        if (tgLang !== "ru") {
+        if (!tgLang.startsWith("ru")) {
           res.status(200).json({
             ok: false,
             requireRussian: true,
@@ -531,7 +531,7 @@ module.exports = withVpsFallback(async (req, res) => {
       // -1. SPECIAL TASK VERIFY & CLAIM (Tgrass) - 60 coins held for 24 hours
       if (action === "tgrass_claim") {
         const tgLang = String(tgUser.language_code || "").toLowerCase();
-        if (tgLang !== "ru") {
+        if (!tgLang.startsWith("ru")) {
           res.status(403).json({
             ok: false,
             requireRussian: true,
