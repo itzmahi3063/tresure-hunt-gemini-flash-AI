@@ -6520,6 +6520,74 @@
     from { transform: scaleX(1); }
     to { transform: scaleX(0); }
   }
+  .st-ru-card {
+    background: var(--card-bg);
+    border: 1.5px solid rgba(29, 184, 162, 0.4);
+    border-radius: 20px;
+    padding: 15px 14px 14px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22), 0 0 18px var(--accent-glow);
+    text-align: left;
+  }
+  .st-ru-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .st-ru-title {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .st-ru-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(78, 224, 203, 0.2), rgba(29, 184, 162, 0.22));
+    border: 1px solid rgba(29, 184, 162, 0.45);
+    color: #1db8a2;
+    font-size: 11.5px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .st-ru-inner {
+    background: rgba(29, 184, 162, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .st-ru-intro {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.45;
+    margin-bottom: 8px;
+  }
+  .st-ru-steps {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  .st-ru-refresh-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 13px;
+    border: 1.5px solid rgba(29, 184, 162, 0.38);
+    background: rgba(29, 184, 162, 0.08);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .st-ru-refresh-btn:active { transform: scale(0.98); }
   .st-req {
     padding: 14px;
     border-radius: 16px;
@@ -14335,6 +14403,12 @@
       change_btn: "Change Telegram language",
       popup_title: "Language", popup_sub: "Special Task requires your Telegram language to be Russian",
       popup_note: "Only your Telegram language changes. Your Mini App language will stay the same.",
+      ru_intro: "🇷🇺 These sponsor tasks only work when Telegram language is Russian.",
+      ru_step1: "1) Tap the button below and confirm in Telegram.",
+      ru_step2: "2) Close this app completely and open it again.",
+      ru_step3: "3) Come back here and do the tasks. You can switch your language back later.",
+      ru_switch_btn: "Switch Telegram to Russian",
+      ru_refresh_btn: "🔄 Refresh",
       required: "Required",
       changed_again: "Your Telegram language was changed. Please set it to Russian again to continue.",
       restart_title: "Restart your Telegram",
@@ -14370,6 +14444,12 @@
       change_btn: "Telegram-এর ভাষা বদলান",
       popup_title: "ভাষা", popup_sub: "বিশেষ টাস্ক করতে Telegram-এর ভাষা রাশিয়ান হতে হবে",
       popup_note: "শুধু Telegram-এর ভাষা বদলাবে। মিনি অ্যাপের ভাষা একই থাকবে।",
+      ru_intro: "🇷🇺 এই স্পন্সর টাস্কগুলো শুধুমাত্র Telegram-এর ভাষা রাশিয়ান হলেই কাজ করে।",
+      ru_step1: "১) নিচের বাটনে ট্যাপ করে Telegram-এ কনফার্ম করুন।",
+      ru_step2: "২) অ্যাপটি পুরোপুরি বন্ধ করে আবার নতুন করে খুলুন।",
+      ru_step3: "৩) এখানে ফিরে এসে টাস্কগুলো করুন। পরে আবার আপনার ভাষা ফিরিয়ে নিতে পারবেন।",
+      ru_switch_btn: "Telegram-কে রাশিয়ান করুন",
+      ru_refresh_btn: "🔄 রিফ্রেশ করুন",
       required: "বাধ্যতামূলক",
       changed_again: "আপনি Telegram-এর ভাষা বদলে ফেলেছেন। চালিয়ে যেতে আবার রাশিয়ান সেট করুন।",
       restart_title: "Telegram রিস্টার্ট করুন",
@@ -14405,6 +14485,12 @@
       change_btn: "Telegram की भाषा बदलें",
       popup_title: "भाषा", popup_sub: "स्पेशल टास्क के लिए Telegram की भाषा रूसी होनी चाहिए",
       popup_note: "सिर्फ़ Telegram की भाषा बदलेगी। मिनी ऐप की भाषा वही रहेगी।",
+      ru_intro: "🇷🇺 ये स्पॉन्सर टास्क तभी काम करते हैं जब Telegram की भाषा रूसी हो।",
+      ru_step1: "1) नीचे दिए बटन पर टैप करें और Telegram में कन्फ़र्म करें।",
+      ru_step2: "2) ऐप को पूरी तरह बंद करें और दोबारा खोलें।",
+      ru_step3: "3) यहाँ वापस आकर टास्क पूरे करें। बाद में आप भाषा वापस बदल सकते हैं।",
+      ru_switch_btn: "Telegram को रूसी में बदलें",
+      ru_refresh_btn: "🔄 रीफ़्रेश करें",
       required: "ज़रूरी",
       changed_again: "आपने Telegram की भाषा बदल दी है। जारी रखने के लिए इसे फिर से रूसी करें।",
       restart_title: "Telegram रीस्टार्ट करें",
@@ -14440,6 +14526,12 @@
       change_btn: "Сменить язык Telegram",
       popup_title: "Язык", popup_sub: "Для особых заданий язык Telegram должен быть русским",
       popup_note: "Меняется только язык Telegram. Язык мини-приложения останется прежним.",
+      ru_intro: "🇷🇺 Эти задания работают только при русском языке Telegram.",
+      ru_step1: "1) Нажмите кнопку ниже и подтвердите в Telegram.",
+      ru_step2: "2) Полностью закройте приложение и откройте снова.",
+      ru_step3: "3) Вернитесь сюда и выполните задания. Позже язык можно вернуть.",
+      ru_switch_btn: "Переключить Telegram на русский",
+      ru_refresh_btn: "🔄 Обновить",
       required: "Обязательно",
       changed_again: "Язык Telegram был изменён. Чтобы продолжить, снова выберите русский.",
       restart_title: "Перезапустите Telegram",
@@ -14475,6 +14567,12 @@
       change_btn: "تغيير لغة تيليجرام",
       popup_title: "اللغة", popup_sub: "تتطلب المهمة الخاصة أن تكون لغة تيليجرام الروسية",
       popup_note: "تتغير لغة تيليجرام فقط. ستبقى لغة التطبيق المصغّر كما هي.",
+      ru_intro: "🇷🇺 تعمل مهام الرعاة هذه فقط عندما تكون لغة تيليجرام هي الروسية.",
+      ru_step1: "1) اضغط على الزر أدناه وأكّد التغيير في تيليجرام.",
+      ru_step2: "2) أغلق التطبيق بالكامل ثم افتحه من جديد.",
+      ru_step3: "3) عُد إلى هنا وأكمل المهام. يمكنك إرجاع لغتك لاحقًا.",
+      ru_switch_btn: "تبديل تيليجرام إلى الروسية",
+      ru_refresh_btn: "🔄 تحديث",
       required: "مطلوب",
       changed_again: "تم تغيير لغة تيليجرام. يرجى ضبطها على الروسية مجددًا للمتابعة.",
       restart_title: "أعد تشغيل تيليجرام",
@@ -14541,6 +14639,25 @@
     }
   }
 
+  function buildRuSwitchCardHtml(prefix) {
+    return '<div class="st-ru-card">' +
+      '<div class="st-ru-head">' +
+        '<div class="st-ru-title">⭐ ' + escapeHtml(st("page_title")) + '</div>' +
+        '<div class="st-ru-badge">+' + escapeHtml(String(stState.reward || 60)) + ' TREASURE</div>' +
+      '</div>' +
+      '<div class="st-ru-inner">' +
+        '<div class="st-ru-intro">' + escapeHtml(st("ru_intro")) + '</div>' +
+        '<div class="st-ru-steps">' +
+          escapeHtml(st("ru_step1")) + '<br>' +
+          escapeHtml(st("ru_step2")) + '<br>' +
+          escapeHtml(st("ru_step3")) +
+        '</div>' +
+        '<button type="button" class="st-btn" id="' + prefix + 'SwitchBtn">' + escapeHtml(st("ru_switch_btn")) + '</button>' +
+      '</div>' +
+      '<button type="button" class="st-ru-refresh-btn" id="' + prefix + 'RefreshBtn">' + escapeHtml(st("ru_refresh_btn")) + '</button>' +
+    '</div>';
+  }
+
   // ---- Telegram-language popup (same look as the Language popup) ----
   function stShowLangPopup(mode) {
     var pop = document.getElementById("stLangPopup");
@@ -14556,24 +14673,21 @@
         '</div>';
     } else {
       html =
-        '<div class="lang-modal-box">' +
-          '<div class="lang-header"><span class="lang-dot"></span><span class="lang-title">' + escapeHtml(st("popup_title")) + '</span></div>' +
-          '<div class="lang-subtitle" style="margin-bottom:14px;">' + escapeHtml(st("popup_sub")) + '</div>' +
-          (stGetFlag("was_ru") ? '<div class="st-lang-warn">⚠️ ' + escapeHtml(st("changed_again")) + '</div>' : '') +
-          '<div class="lang-options">' +
-            '<div class="lang-option-pill active" id="stLangRuRow">' +
-              '<span class="lang-name">Русский</span>' +
-              '<span class="st-req-badge">' + escapeHtml(st("required")) + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="st-lang-note">' + escapeHtml(st("popup_note")) + '</div>' +
+        '<div class="lang-modal-box" style="padding:14px;">' +
+          (stGetFlag("was_ru") ? '<div class="st-lang-warn" style="margin-bottom:10px;">⚠️ ' + escapeHtml(st("changed_again")) + '</div>' : '') +
+          buildRuSwitchCardHtml("stPop") +
         '</div>';
     }
     pop.innerHTML = html;
     pop.style.display = "flex";
 
-    var ruRow = document.getElementById("stLangRuRow");
-    if (ruRow) ruRow.addEventListener("click", stChangeTelegramLang);
+    var swBtn = document.getElementById("stPopSwitchBtn");
+    if (swBtn) swBtn.addEventListener("click", stChangeTelegramLang);
+    var rfBtn = document.getElementById("stPopRefreshBtn");
+    if (rfBtn) rfBtn.addEventListener("click", function() {
+      stHideLangPopup();
+      openSpecialTaskPage();
+    });
     var okBtn = document.getElementById("stLangOkBtn");
     if (okBtn) okBtn.addEventListener("click", stHideLangPopup);
   }
@@ -14635,16 +14749,11 @@
       if (ru) {
         req.innerHTML = "";
       } else {
-        var pending = stGetFlag("lang_pending");
-        req.innerHTML =
-          '<div class="st-req">' +
-            '<div class="st-req-head">🌐 ' + escapeHtml(st("req_title")) + '</div>' +
-            '<div class="st-req-text">' + escapeHtml(st("req_text")) + '</div>' +
-            (pending ? '<div class="st-req-restart">🔄 <b>' + escapeHtml(st("restart_title")) + '</b><br>' + escapeHtml(st("restart_text")) + '</div>' : '') +
-            '<button type="button" class="st-btn" id="stReqBtn">' + escapeHtml(st("change_btn")) + '</button>' +
-          '</div>';
-        var rb = document.getElementById("stReqBtn");
-        if (rb) rb.addEventListener("click", function() { stShowLangPopup("ask"); });
+        req.innerHTML = buildRuSwitchCardHtml("stReq");
+        var swBtn = document.getElementById("stReqSwitchBtn");
+        if (swBtn) swBtn.addEventListener("click", stChangeTelegramLang);
+        var rfBtn = document.getElementById("stReqRefreshBtn");
+        if (rfBtn) rfBtn.addEventListener("click", openSpecialTaskPage);
       }
     }
 
