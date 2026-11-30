@@ -13,6 +13,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js?56"></script>
 <script src="https://sad.adsgram.ai/js/sad.min.js" async></script>
 <script src="https://ad.gigapub.tech/script?id=9129"></script>
+<script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js" async></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 <style>
   :root {
@@ -9970,6 +9971,9 @@
       if (targetTab === "tab-earn") {
         initAdMissions(true);
         loadTasks();
+        if (typeof tryShowAdexiumOnEarn === "function") {
+          setTimeout(tryShowAdexiumOnEarn, 1200);
+        }
         var watchCard = document.querySelector("#tab-earn .watch-card") || document.querySelector("#tab-earn");
         if (watchCard && watchCard.scrollIntoView) {
           try {
@@ -12929,6 +12933,109 @@
       return true;
     }
   };
+
+  // ========================================================
+  // ADEXIUM INTERSTITIAL CONTROLLER (Earn Page Only, Max 5 / 24h, Zero Collision)
+  // ========================================================
+  (function initAdexiumController() {
+    var ADEXIUM_WID = "7ef3fa72-8bf0-48bb-97dc-c562fb95e9aa";
+    var ADEXIUM_MAX_24H = 5;
+    var ADEXIUM_DAY_MS = 24 * 60 * 60 * 1000;
+    var ADEXIUM_MIN_GAP_MS = 25000; // Minimum 25s gap between Adexium requests in one session
+    var _widget = null;
+    var _isRequesting = false;
+    var _lastAttemptAt = 0;
+
+    function getLogKey() {
+      var uid = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.id) || "me";
+      return "adexium_24h_logs_" + uid;
+    }
+
+    function getRecent24hLogs() {
+      try {
+        var raw = localStorage.getItem(getLogKey());
+        var arr = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(arr)) return [];
+        var cutoff = Date.now() - ADEXIUM_DAY_MS;
+        return arr.filter(function(ts) { return typeof ts === "number" && ts > cutoff; });
+      } catch (e) { return []; }
+    }
+
+    function recordAdexiumShow() {
+      try {
+        var arr = getRecent24hLogs();
+        arr.push(Date.now());
+        localStorage.setItem(getLogKey(), JSON.stringify(arr));
+      } catch (e) {}
+    }
+
+    function ensureWidget() {
+      if (_widget) return _widget;
+      if (typeof window.AdexiumWidget !== "function") return null;
+      try {
+        _widget = new window.AdexiumWidget({
+          wid: ADEXIUM_WID,
+          adFormat: "interstitial"
+        });
+        _widget.on("adReceived", function(ads) {
+          _isRequesting = false;
+          // Double-check: must STILL be on Earn tab, not inside Special Task, and no other ad running
+          var stPage = document.getElementById("specialTaskPage");
+          var inSpecial = stPage && stPage.classList.contains("open");
+          if (currentActiveTab !== "tab-earn" || inSpecial) return;
+          if (getRecent24hLogs().length >= ADEXIUM_MAX_24H) return;
+          if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) return;
+          if (!window.AdBarrier.acquire("adexium_earn")) return;
+
+          recordAdexiumShow();
+          try {
+            _widget.displayAd(ads);
+            setTimeout(function() {
+              if (window.AdBarrier && window.AdBarrier.activeAd === "adexium_earn") {
+                window.AdBarrier.release("adexium_earn");
+              }
+            }, 12000);
+          } catch (dispErr) {
+            if (window.AdBarrier) window.AdBarrier.release("adexium_earn");
+          }
+        });
+        _widget.on("adClosed", function() {
+          _isRequesting = false;
+          if (window.AdBarrier && window.AdBarrier.activeAd === "adexium_earn") {
+            window.AdBarrier.release("adexium_earn");
+          }
+        });
+        _widget.on("noAdFound", function() {
+          _isRequesting = false;
+        });
+        return _widget;
+      } catch (e) {
+        _widget = null;
+        return null;
+      }
+    }
+
+    window.tryShowAdexiumOnEarn = function() {
+      try {
+        if (currentActiveTab !== "tab-earn") return;
+        var stPage = document.getElementById("specialTaskPage");
+        if (stPage && stPage.classList.contains("open")) return;
+        if (_isRequesting) return;
+        if (Date.now() - _lastAttemptAt < ADEXIUM_MIN_GAP_MS) return;
+        if (getRecent24hLogs().length >= ADEXIUM_MAX_24H) return;
+        if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) return;
+
+        var w = ensureWidget();
+        if (!w || typeof w.requestAd !== "function") return;
+        _isRequesting = true;
+        _lastAttemptAt = Date.now();
+        w.requestAd("interstitial");
+        setTimeout(function() { _isRequesting = false; }, 10000);
+      } catch (e) {
+        _isRequesting = false;
+      }
+    };
+  })();
 
   // ========================================================
   // USL ADS (TOWER ADS) SDK INTEGRATION FOR LUCKY SPIN
