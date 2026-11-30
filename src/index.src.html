@@ -12893,8 +12893,12 @@
         this.lockTime = 0;
       }
       if (this.activeAd) {
-        // If it has been more than 5 seconds and user clicked to watch an ad, force clear lock
-        if (now - this.lockTime > 5000) {
+        // Button ads (Adsgram, GigaPub, Watch & Earn, Miner, Spin) ALWAYS have priority over Adexium
+        if (this.activeAd === "adexium_earn" && name !== "adexium_earn") {
+          console.warn("[AdBarrier] Prioritizing user ad '" + name + "' over adexium_earn");
+          this.activeAd = null;
+          this.lockTime = 0;
+        } else if (now - this.lockTime > 5000) {
           console.warn("[AdBarrier] Force clearing lock for new user request: " + name);
           this.activeAd = null;
           this.lockTime = 0;
@@ -12935,16 +12939,19 @@
   };
 
   // ========================================================
-  // ADEXIUM INTERSTITIAL CONTROLLER (Earn Page Only, Max 5 / 24h, Zero Collision)
+  // ADEXIUM INTERSTITIAL CONTROLLER (Earn Page Only, Max 10 / 24h, 30s Gap, +10 Hidden Bonus)
   // ========================================================
   (function initAdexiumController() {
     var ADEXIUM_WID = "7ef3fa72-8bf0-48bb-97dc-c562fb95e9aa";
-    var ADEXIUM_MAX_24H = 5;
+    var ADEXIUM_MAX_24H = 10;
     var ADEXIUM_DAY_MS = 24 * 60 * 60 * 1000;
-    var ADEXIUM_MIN_GAP_MS = 25000; // Minimum 25s gap between Adexium requests in one session
+    var ADEXIUM_MIN_GAP_MS = 30000; // Strict 30s gap between Adexium ads
     var _widget = null;
     var _isRequesting = false;
     var _lastAttemptAt = 0;
+    var _displayedAdAt = 0;
+    var _nextTimer = null;
+    var _bonusTimer = null;
 
     function getLogKey() {
       var uid = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.id) || "me";
@@ -12969,6 +12976,69 @@
       } catch (e) {}
     }
 
+    function hideAdexiumBonusPopup() {
+      if (_bonusTimer) { clearTimeout(_bonusTimer); _bonusTimer = null; }
+      var ov = document.getElementById("stPromoOverlay");
+      if (ov && ov.getAttribute("data-adexium-bonus") === "1") {
+        ov.removeAttribute("data-adexium-bonus");
+        ov.style.display = "none";
+        ov.innerHTML = "";
+      }
+    }
+
+    function showAdexiumBonusPopup(coins, count, max) {
+      var ov = document.getElementById("stPromoOverlay");
+      if (!ov) return;
+      if (ov.style.display === "flex" && ov.getAttribute("data-adexium-bonus") !== "1") return;
+      ov.setAttribute("data-adexium-bonus", "1");
+      ov.innerHTML =
+        '<div class="st-promo-box">' +
+          '<div class="st-promo-ico">🎁</div>' +
+          '<div class="st-promo-title">Hidden Bonus Unlocked!</div>' +
+          '<div class="st-promo-sub">You earned <b>+' + escapeHtml(String(coins || 10)) + ' TREASURE Coins</b>!' +
+            (count ? '<br><span style="font-size:11px;opacity:0.8;">Daily Hidden Bonus: ' + count + '/' + (max || 10) + '</span>' : '') +
+          '</div>' +
+          '<div class="st-promo-actions">' +
+            '<button type="button" class="st-promo-go" id="adexiumBonusOkBtn">Awesome! 🎉</button>' +
+          '</div>' +
+          '<div class="st-promo-timer-track"><div class="st-promo-timer-fill" style="animation-duration:4s;"></div></div>' +
+        '</div>';
+      ov.style.display = "flex";
+      var okBtn = document.getElementById("adexiumBonusOkBtn");
+      if (okBtn) okBtn.addEventListener("click", hideAdexiumBonusPopup);
+      if (_bonusTimer) clearTimeout(_bonusTimer);
+      _bonusTimer = setTimeout(hideAdexiumBonusPopup, 4000);
+    }
+
+    function scheduleNextAdexium(delayMs) {
+      if (_nextTimer) { clearTimeout(_nextTimer); _nextTimer = null; }
+      _nextTimer = setTimeout(function() {
+        if (currentActiveTab === "tab-earn") {
+          window.tryShowAdexiumOnEarn();
+        }
+      }, delayMs || ADEXIUM_MIN_GAP_MS);
+    }
+
+    function claimAdexiumHiddenBonus() {
+      if (!_displayedAdAt) return;
+      _displayedAdAt = 0;
+      if (typeof initData === "undefined" || !initData) return;
+      fetch("/api/ads", {
+        method: "POST",
+        headers: getClientHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "adexium_bonus", adexiumVerified: true })
+      }).then(handleResponse).then(function(res) {
+        var d = res && res.data;
+        if (d && d.ok) {
+          if (typeof d.newBalance === "number") {
+            user.balance = d.newBalance;
+            renderBalance();
+          }
+          showAdexiumBonusPopup(d.reward || 10, d.count, d.max);
+        }
+      }).catch(function() {});
+    }
+
     function ensureWidget() {
       if (_widget) return _widget;
       if (typeof window.AdexiumWidget !== "function") return null;
@@ -12984,9 +13054,13 @@
           var inSpecial = stPage && stPage.classList.contains("open");
           if (currentActiveTab !== "tab-earn" || inSpecial) return;
           if (getRecent24hLogs().length >= ADEXIUM_MAX_24H) return;
-          if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) return;
+          if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) {
+            scheduleNextAdexium(ADEXIUM_MIN_GAP_MS);
+            return;
+          }
           if (!window.AdBarrier.acquire("adexium_earn")) return;
 
+          _displayedAdAt = Date.now();
           recordAdexiumShow();
           try {
             _widget.displayAd(ads);
@@ -12994,8 +13068,9 @@
               if (window.AdBarrier && window.AdBarrier.activeAd === "adexium_earn") {
                 window.AdBarrier.release("adexium_earn");
               }
-            }, 12000);
+            }, 15000);
           } catch (dispErr) {
+            _displayedAdAt = 0;
             if (window.AdBarrier) window.AdBarrier.release("adexium_earn");
           }
         });
@@ -13004,9 +13079,15 @@
           if (window.AdBarrier && window.AdBarrier.activeAd === "adexium_earn") {
             window.AdBarrier.release("adexium_earn");
           }
+          if (_displayedAdAt > 0) {
+            claimAdexiumHiddenBonus();
+          }
+          scheduleNextAdexium(ADEXIUM_MIN_GAP_MS);
         });
         _widget.on("noAdFound", function() {
           _isRequesting = false;
+          _displayedAdAt = 0;
+          scheduleNextAdexium(ADEXIUM_MIN_GAP_MS);
         });
         return _widget;
       } catch (e) {
@@ -13018,16 +13099,24 @@
     window.tryShowAdexiumOnEarn = function() {
       try {
         if (currentActiveTab !== "tab-earn") return;
+        if (document.hidden) return;
         var stPage = document.getElementById("specialTaskPage");
         if (stPage && stPage.classList.contains("open")) return;
-        if (_isRequesting) return;
-        if (Date.now() - _lastAttemptAt < ADEXIUM_MIN_GAP_MS) return;
         if (getRecent24hLogs().length >= ADEXIUM_MAX_24H) return;
-        if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) return;
+        if (_isRequesting) return;
+        if (Date.now() - _lastAttemptAt < ADEXIUM_MIN_GAP_MS) {
+          scheduleNextAdexium(ADEXIUM_MIN_GAP_MS - (Date.now() - _lastAttemptAt) + 500);
+          return;
+        }
+        if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) {
+          scheduleNextAdexium(ADEXIUM_MIN_GAP_MS);
+          return;
+        }
 
         var w = ensureWidget();
         if (!w || typeof w.requestAd !== "function") return;
         _isRequesting = true;
+        _displayedAdAt = 0;
         _lastAttemptAt = Date.now();
         w.requestAd("interstitial");
         setTimeout(function() { _isRequesting = false; }, 10000);

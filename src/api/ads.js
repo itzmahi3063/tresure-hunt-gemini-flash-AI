@@ -339,6 +339,58 @@ module.exports = withVpsFallback(async (req, res) => {
 
     const { action } = req.body || {};
 
+    // 1.4 ACTION: ADEXIUM HIDDEN BONUS (+10 Coins after verified Adexium interstitial completion, max 10 / 24h)
+    if (action === "adexium_bonus") {
+      if (!req.body || req.body.adexiumVerified !== true) {
+        res.status(400).json({ ok: false, error: "Ad completion not verified" });
+        return;
+      }
+      const ADEXIUM_BONUS_COINS = 10;
+      const ADEXIUM_DAILY_MAX = 10;
+      const ADEXIUM_MIN_GAP_MS = 25000;
+      const dayAgo = now - 24 * 60 * 60 * 1000;
+      const recentLogs = (Array.isArray(user.adexiumBonusLogs) ? user.adexiumBonusLogs : [])
+        .filter((ts) => typeof ts === "number" && ts > dayAgo);
+
+      if (recentLogs.length >= ADEXIUM_DAILY_MAX) {
+        res.status(200).json({ ok: false, limitReached: true, count: recentLogs.length, max: ADEXIUM_DAILY_MAX });
+        return;
+      }
+      if (Number(user.lastAdexiumBonusAt || 0) > now - ADEXIUM_MIN_GAP_MS) {
+        res.status(200).json({ ok: false, cooldown: true, count: recentLogs.length, max: ADEXIUM_DAILY_MAX });
+        return;
+      }
+
+      const nextLogs = recentLogs.concat([now]);
+      const upd = await usersCol.findOneAndUpdate(
+        {
+          telegramId,
+          $or: [
+            { lastAdexiumBonusAt: { $exists: false } },
+            { lastAdexiumBonusAt: { $lte: now - ADEXIUM_MIN_GAP_MS } }
+          ]
+        },
+        {
+          $inc: { balance: ADEXIUM_BONUS_COINS },
+          $set: { adexiumBonusLogs: nextLogs, lastAdexiumBonusAt: now }
+        },
+        { returnDocument: "after" }
+      );
+      const updatedUser = upd && (upd.value !== undefined ? upd.value : upd);
+      if (!updatedUser) {
+        res.status(200).json({ ok: false, cooldown: true });
+        return;
+      }
+      res.status(200).json({
+        ok: true,
+        reward: ADEXIUM_BONUS_COINS,
+        newBalance: Number(updatedUser.balance || 0),
+        count: nextLogs.length,
+        max: ADEXIUM_DAILY_MAX
+      });
+      return;
+    }
+
     // 1.5 ACTION: CLAIM AD MISSION (Adsgram Task Ad Reward with S2S Verification)
     if (action === "claim_ad_mission") {
       const lastAdMissionAt = Number(user.lastAdMissionAt || 0);
