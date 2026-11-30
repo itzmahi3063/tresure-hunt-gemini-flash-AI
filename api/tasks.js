@@ -14,6 +14,7 @@ const {
   getSpecialTaskHoldSummary,
   claimUnlockedSpecialHolds
 } = require("../lib/tgrassHold");
+const { TGRASS_LANGUAGES, probeAllLanguages } = require("../lib/tgrass");
 const https = require("https");
 const crypto = require("crypto");
 
@@ -325,21 +326,26 @@ module.exports = withVpsFallback(async (req, res) => {
         const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
         let availableCount = 0;
         try {
-          const payload = {
-            tg_user_id: Number(telegramId),
-            tg_login: tgUser.username || undefined,
-            lang: "ru",
-            is_premium: Boolean(tgUser.is_premium)
-          };
-          let tgRes = await callTgrassApi("/offers", payload);
-          let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
-          if (offers.length === 0) {
-            const fallbackRes = await callTgrassApi("/tasks", payload);
-            if (fallbackRes.data && Array.isArray(fallbackRes.data.offers)) offers = fallbackRes.data.offers;
-          }
+          const probe = await probeAllLanguages(db, tgUser, { bypassCache: false });
           const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
-          const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
-          availableCount = buildSpecialTasks(telegramId, freshOffers).length;
+          for (const langItem of (probe.results || [])) {
+            if (langItem.available && Array.isArray(langItem.offers)) {
+              availableCount += langItem.count || langItem.offers.length;
+            }
+          }
+          if (availableCount === 0 && completedTgrass.length === 0) {
+            // Fallback check for user's saved language
+            const savedLang = (user && user.tgrass_lang) || "en";
+            const tgRes = await callTgrassApi("/offers", {
+              tg_user_id: Number(telegramId),
+              tg_login: tgUser.username || undefined,
+              lang: savedLang,
+              is_premium: Boolean(tgUser.is_premium)
+            });
+            const offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
+            const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
+            availableCount = buildSpecialTasks(telegramId, freshOffers).length;
+          }
         } catch (e) {}
         res.status(200).json({
           ok: true,
@@ -351,25 +357,32 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
-      // 0. SPECIAL TASK LIST (Tgrass) - requires Telegram language_code === "ru"
+      // 0. SPECIAL TASK LIST (Tgrass) - supports all 10 languages (no Russian-only lock)
       if (req.query && req.query.action === "tgrass_offers") {
         const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
-        const tgLang = String(tgUser.language_code || "").toLowerCase();
-        if (tgLang !== "ru") {
-          res.status(200).json({
-            ok: false,
-            requireRussian: true,
-            tgLang,
-            ...holdSummary,
-            error: "Please change your Telegram language to Russian first."
-          });
-          return;
+        const validCodes = TGRASS_LANGUAGES.map((l) => l.code);
+        const reqLang = (req.query && req.query.lang) ? String(req.query.lang).trim().toLowerCase() : "";
+
+        let selectedLang = validCodes.includes(reqLang)
+          ? reqLang
+          : ((user && validCodes.includes(String(user.tgrass_lang || ""))) ? String(user.tgrass_lang) : "");
+
+        const probe = await probeAllLanguages(db, tgUser, { bypassCache: false });
+        const langResults = Array.isArray(probe && probe.results) ? probe.results : [];
+
+        if (!selectedLang) {
+          const firstAvail = langResults.find((r) => r.available);
+          selectedLang = firstAvail ? firstAvail.code : (validCodes.includes(String(tgUser.language_code || "").toLowerCase()) ? String(tgUser.language_code).toLowerCase() : "en");
+        }
+
+        if (reqLang && validCodes.includes(reqLang)) {
+          await usersCol.updateOne({ telegramId }, { $set: { tgrass_lang: reqLang } }).catch(() => {});
         }
 
         const payload = {
           tg_user_id: Number(telegramId),
           tg_login: tgUser.username || undefined,
-          lang: "ru",
+          lang: selectedLang,
           is_premium: Boolean(tgUser.is_premium)
         };
 
@@ -389,6 +402,8 @@ module.exports = withVpsFallback(async (req, res) => {
         res.status(200).json({
           ok: true,
           tgrassStatus: (tgRes.data && tgRes.data.status) || "no_offers",
+          selectedLang,
+          languages: langResults.map((r) => ({ code: r.code, label: r.label, available: r.available, count: r.count })),
           reward: SPECIAL_TASK_REWARD,
           ...holdSummary,
           tasks: buildSpecialTasks(telegramId, freshOffers)
@@ -530,15 +545,9 @@ module.exports = withVpsFallback(async (req, res) => {
 
       // -1. SPECIAL TASK VERIFY & CLAIM (Tgrass) - 60 coins held for 24 hours
       if (action === "tgrass_claim") {
-        const tgLang = String(tgUser.language_code || "").toLowerCase();
-        if (tgLang !== "ru") {
-          res.status(403).json({
-            ok: false,
-            requireRussian: true,
-            error: "Please change your Telegram language to Russian first."
-          });
-          return;
-        }
+        const selectedLang = (req.body && req.body.lang)
+          ? String(req.body.lang).trim().toLowerCase()
+          : ((user && user.tgrass_lang) ? String(user.tgrass_lang) : (String(tgUser.language_code || "en").toLowerCase()));
 
         const tokenMeta = readSpecialTaskTokenMeta(telegramId, req.body && req.body.taskToken);
         if (!tokenMeta) {
@@ -582,7 +591,7 @@ module.exports = withVpsFallback(async (req, res) => {
             const offersRes = await callTgrassApi("/offers", {
               tg_user_id: Number(telegramId),
               tg_login: tgUser.username || undefined,
-              lang: "ru",
+              lang: selectedLang,
               is_premium: Boolean(tgUser.is_premium)
             });
             if (offersRes.status === 200 && offersRes.data) {
