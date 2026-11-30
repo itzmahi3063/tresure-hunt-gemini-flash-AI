@@ -14589,7 +14589,7 @@
     }
   }
 
-  // ---- Telegram-language popup (same look as the Language popup) ----
+  // ---- Telegram-language popup (shows languages with available tasks first) ----
   function stShowLangPopup(mode) {
     var pop = document.getElementById("stLangPopup");
     if (!pop) return;
@@ -14598,21 +14598,30 @@
       html =
         '<div class="lang-modal-box">' +
           '<div class="st-lang-ico">🔄</div>' +
-          '<div class="st-lang-title-c">' + escapeHtml(st("restart_title")) + '</div>' +
+          '<div class="st-lang-title-c">Please Restart Telegram &amp; Enter Now</div>' +
           '<div class="st-lang-text">' + escapeHtml(st("restart_text")) + '</div>' +
           '<button type="button" class="st-btn" id="stLangOkBtn">' + escapeHtml(st("ok_btn")) + '</button>' +
         '</div>';
     } else {
+      var langs = (Array.isArray(stState.languages) && stState.languages.length > 0)
+        ? stState.languages
+        : [{ code: "ru", label: "Русский", available: true, count: 1 }];
+      var pillsHtml = langs.map(function(l) {
+        var badge = l.available
+          ? ('✅ ' + (l.count || 1))
+          : '❌';
+        return '<div class="lang-option-pill' + (l.available ? ' active' : '') + '" data-tg-lang="' + escapeHtml(l.code) + '" style="' + (l.available ? '' : 'opacity:0.6;') + '">' +
+          '<span class="lang-name">' + escapeHtml(l.label) + '</span>' +
+          '<span class="st-req-badge" style="' + (l.available ? 'background:rgba(29,184,162,0.18);color:#1db8a2;' : 'background:rgba(239,68,68,0.12);color:#ef4444;') + '">' + badge + '</span>' +
+        '</div>';
+      }).join("");
+
       html =
         '<div class="lang-modal-box">' +
           '<div class="lang-header"><span class="lang-dot"></span><span class="lang-title">' + escapeHtml(st("popup_title")) + '</span></div>' +
-          '<div class="lang-subtitle" style="margin-bottom:14px;">' + escapeHtml(st("popup_sub")) + '</div>' +
-          (stGetFlag("was_ru") ? '<div class="st-lang-warn">⚠️ ' + escapeHtml(st("changed_again")) + '</div>' : '') +
-          '<div class="lang-options">' +
-            '<div class="lang-option-pill active" id="stLangRuRow">' +
-              '<span class="lang-name">Русский</span>' +
-              '<span class="st-req-badge">' + escapeHtml(st("required")) + '</span>' +
-            '</div>' +
+          '<div class="lang-subtitle" style="margin-bottom:12px;">Tap an available language (✅) to switch Telegram &amp; unlock tasks:</div>' +
+          '<div class="lang-options" style="max-height:270px;overflow-y:auto;padding-right:2px;">' +
+            pillsHtml +
           '</div>' +
           '<div class="st-lang-note">' + escapeHtml(st("popup_note")) + '</div>' +
         '</div>';
@@ -14620,8 +14629,13 @@
     pop.innerHTML = html;
     pop.style.display = "flex";
 
-    var ruRow = document.getElementById("stLangRuRow");
-    if (ruRow) ruRow.addEventListener("click", stChangeTelegramLang);
+    var rows = pop.querySelectorAll("[data-tg-lang]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].addEventListener("click", function() {
+        var code = this.getAttribute("data-tg-lang") || "ru";
+        stChangeTelegramLang(code);
+      });
+    }
     var okBtn = document.getElementById("stLangOkBtn");
     if (okBtn) okBtn.addEventListener("click", stHideLangPopup);
   }
@@ -14631,16 +14645,15 @@
     if (pop) { pop.style.display = "none"; pop.innerHTML = ""; }
   }
 
-  // Changes ONLY the Telegram app language (Mini App language is untouched), then asks for a restart.
-  function stChangeTelegramLang() {
-    var url = "https://t.me/setlanguage/ru";
+  // Changes ONLY the Telegram app language via official t.me/setlanguage/<code> prompt, then asks to restart.
+  function stChangeTelegramLang(langCode) {
+    var code = String(langCode || "ru").toLowerCase();
+    var url = "https://t.me/setlanguage/" + encodeURIComponent(code);
     try {
       if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
       else window.open(url, "_blank");
     } catch (e) {}
-    stSetFlag("lang_pending", true);
     stShowLangPopup("restart");
-    renderSpecialPage();
   }
 
   // ---- Page rendering ----
@@ -14675,34 +14688,8 @@
 
     renderSpecialBalances();
 
-    // 10-language picker (no Russian-only gate!)
     var req = document.getElementById("stRequirement");
-    if (req) {
-      if (Array.isArray(stState.languages) && stState.languages.length > 0) {
-        var pillsHtml = stState.languages.map(function(l) {
-          var isAct = l.code === stState.selectedLang;
-          var badge = l.available ? ('✅ ' + l.count) : '❌';
-          return '<button type="button" class="st-lang-pill' + (isAct ? ' active' : '') + '" data-stlang="' + escapeHtml(l.code) + '">' +
-            '<span>' + escapeHtml(l.label) + '</span>' +
-            '<span class="st-lang-pill-cnt">' + badge + '</span>' +
-          '</button>';
-        }).join("");
-        req.innerHTML =
-          '<div class="st-lang-picker">' +
-            '<div class="st-lang-picker-head"><span>🌐 ' + escapeHtml(st("popup_title")) + '</span><span>' + escapeHtml((stState.selectedLang || "en").toUpperCase()) + '</span></div>' +
-            '<div class="st-lang-grid">' + pillsHtml + '</div>' +
-          '</div>';
-        var langBtns = req.querySelectorAll(".st-lang-pill");
-        for (var li = 0; li < langBtns.length; li++) {
-          langBtns[li].addEventListener("click", function() {
-            var code = this.getAttribute("data-stlang");
-            if (code) loadSpecialTasks(code);
-          });
-        }
-      } else {
-        req.innerHTML = "";
-      }
-    }
+    if (req) req.innerHTML = "";
 
     var box = document.getElementById("stTasks");
     if (!box) return;
@@ -14853,12 +14840,10 @@
     });
   }
 
-  function loadSpecialTasks(langCode) {
+  function loadSpecialTasks() {
     stState.status = "loading";
-    if (langCode) stState.selectedLang = langCode;
     renderSpecialPage();
-    var url = "/api/tasks?action=tgrass_offers" + (langCode ? ("&lang=" + encodeURIComponent(langCode)) : "");
-    fetch(url, {
+    fetch("/api/tasks?action=tgrass_offers", {
       headers: { "X-Telegram-Init-Data": initData }
     }).then(handleResponse).then(function(res) {
       if (res && res.data) applyHoldSummary(res.data);
@@ -14867,7 +14852,7 @@
         renderSpecialPage();
         return;
       }
-      if (res.data.selectedLang) stState.selectedLang = res.data.selectedLang;
+      if (res.data.tgLang) stState.selectedLang = res.data.tgLang;
       if (Array.isArray(res.data.languages)) stState.languages = res.data.languages;
       stState.tasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
       if (typeof res.data.reward === "number") stState.reward = res.data.reward;
@@ -14878,6 +14863,14 @@
       stState.status = "ok";
       stState.loadedAt = Date.now();
       renderSpecialPage();
+
+      // If no tasks in user's current Telegram language, popup sorted available languages!
+      var hasAnyAvail = stState.languages.some(function(l) { return l.available; });
+      if (stState.tasks.length === 0 && hasAnyAvail) {
+        stShowLangPopup("ask");
+      } else {
+        stHideLangPopup();
+      }
     }).catch(function() {
       stState.status = "error";
       renderSpecialPage();

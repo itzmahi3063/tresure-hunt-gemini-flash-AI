@@ -330,21 +330,9 @@ module.exports = withVpsFallback(async (req, res) => {
           const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
           for (const langItem of (probe.results || [])) {
             if (langItem.available && Array.isArray(langItem.offers)) {
-              availableCount += langItem.count || langItem.offers.length;
+              const uncompleted = langItem.offers.filter(o => o && o.link && (o.offer_id === null || o.offer_id === undefined || !completedTgrass.includes(String(o.offer_id))));
+              if (uncompleted.length > 0) availableCount += uncompleted.length;
             }
-          }
-          if (availableCount === 0 && completedTgrass.length === 0) {
-            // Fallback check for user's saved language
-            const savedLang = (user && user.tgrass_lang) || "en";
-            const tgRes = await callTgrassApi("/offers", {
-              tg_user_id: Number(telegramId),
-              tg_login: tgUser.username || undefined,
-              lang: savedLang,
-              is_premium: Boolean(tgUser.is_premium)
-            });
-            const offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
-            const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
-            availableCount = buildSpecialTasks(telegramId, freshOffers).length;
           }
         } catch (e) {}
         res.status(200).json({
@@ -357,32 +345,33 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
-      // 0. SPECIAL TASK LIST (Tgrass) - supports all 10 languages (no Russian-only lock)
+      // 0. SPECIAL TASK LIST (Tgrass) - checks user's Telegram language & returns sorted available languages for popup
       if (req.query && req.query.action === "tgrass_offers") {
         const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
-        const validCodes = TGRASS_LANGUAGES.map((l) => l.code);
-        const reqLang = (req.query && req.query.lang) ? String(req.query.lang).trim().toLowerCase() : "";
-
-        let selectedLang = validCodes.includes(reqLang)
-          ? reqLang
-          : ((user && validCodes.includes(String(user.tgrass_lang || ""))) ? String(user.tgrass_lang) : "");
+        const tgLang = String(tgUser.language_code || "en").toLowerCase().split("-")[0];
+        const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
 
         const probe = await probeAllLanguages(db, tgUser, { bypassCache: false });
-        const langResults = Array.isArray(probe && probe.results) ? probe.results : [];
-
-        if (!selectedLang) {
-          const firstAvail = langResults.find((r) => r.available);
-          selectedLang = firstAvail ? firstAvail.code : (validCodes.includes(String(tgUser.language_code || "").toLowerCase()) ? String(tgUser.language_code).toLowerCase() : "en");
-        }
-
-        if (reqLang && validCodes.includes(reqLang)) {
-          await usersCol.updateOne({ telegramId }, { $set: { tgrass_lang: reqLang } }).catch(() => {});
-        }
+        const langResults = (Array.isArray(probe && probe.results) ? probe.results : []).map((r) => {
+          const uncompleted = Array.isArray(r.offers)
+            ? r.offers.filter(o => o && o.link && (o.offer_id === null || o.offer_id === undefined || !completedTgrass.includes(String(o.offer_id))))
+            : [];
+          const taskBundles = uncompleted.length > 0 ? buildSpecialTasks(telegramId, uncompleted) : [];
+          return {
+            code: r.code,
+            label: r.label,
+            available: taskBundles.length > 0,
+            count: taskBundles.length
+          };
+        }).sort((a, b) => {
+          if (a.available !== b.available) return a.available ? -1 : 1;
+          return (b.count || 0) - (a.count || 0);
+        });
 
         const payload = {
           tg_user_id: Number(telegramId),
           tg_login: tgUser.username || undefined,
-          lang: selectedLang,
+          lang: tgLang,
           is_premium: Boolean(tgUser.is_premium)
         };
 
@@ -396,17 +385,18 @@ module.exports = withVpsFallback(async (req, res) => {
           }
         }
 
-        const completedTgrass = Array.isArray(user.completedTgrassOffers) ? user.completedTgrassOffers.map(String) : [];
         const freshOffers = offers.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !completedTgrass.includes(String(o.offer_id)));
+        const tasks = buildSpecialTasks(telegramId, freshOffers);
 
         res.status(200).json({
           ok: true,
           tgrassStatus: (tgRes.data && tgRes.data.status) || "no_offers",
-          selectedLang,
-          languages: langResults.map((r) => ({ code: r.code, label: r.label, available: r.available, count: r.count })),
+          tgLang,
+          hasTasksInCurrentLang: tasks.length > 0,
+          languages: langResults,
           reward: SPECIAL_TASK_REWARD,
           ...holdSummary,
-          tasks: buildSpecialTasks(telegramId, freshOffers)
+          tasks
         });
         return;
       }
