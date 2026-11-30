@@ -9,7 +9,6 @@ const { dispatchTonPayout } = require("../lib/tonAutoPay");
 const { purgeExpiredBannedUsers, creditReferralWithdrawalCommission, purgeExpiredCompletedTasks } = require("../lib/userHelper");
 const { startOrContinueBroadcast, processBroadcastQueue } = require("../lib/broadcastQueue");
 const { detectXss, inspectAndProtectUser } = require("../lib/xssProtection");
-const { handleTasksCommand, handleLangCheckCommand, handleTgrassCallback } = require("../lib/tgrass");
 
 let cachedWelcomeBannerFileId = null;
 let cachedAdminIds = null;
@@ -1243,12 +1242,6 @@ const handler = withVpsFallback(async (req, res) => {
         triggerBackgroundPurge(db);
       } catch(e){}
 
-      if (cbData === "tgrass_menu" || cbData.startsWith("tgrass_lang:") || cbData === "tgrass_check") {
-        await handleTgrassCallback(botToken, cb, db, sendTelegramMsg, answerCallbackQuery);
-        res.status(200).json({ ok: true });
-        return;
-      }
-
       // Open Language Selection menu
       if (cbData === "choose_lang") {
         let userLang = "en";
@@ -1747,26 +1740,6 @@ const handler = withVpsFallback(async (req, res) => {
     const parts = text.split(/\s+/);
     const firstWord = parts[0].toLowerCase();
     const command = firstWord.split("@")[0]; // removes bot username e.g. /admin@mybot -> /admin
-
-    // Command: /tasks (Tgrass multi-language task menu)
-    if (command === "/tasks") {
-      let db = null;
-      try { db = await withTimeout(getDb(), 3000, null); } catch (e) {}
-      await handleTasksCommand(botToken, chatId, message.from, db, sendTelegramMsg);
-      res.status(200).send("OK");
-      return;
-    }
-
-    // Command: /langcheck (Admin only live Tgrass language probe)
-    if (command === "/langcheck") {
-      let db = null;
-      try { db = await withTimeout(getDb(), 3000, null); } catch (e) {}
-      const adminIds = await getAdminIds(db);
-      const isAdmin = adminIds.has(senderId);
-      await handleLangCheckCommand(botToken, chatId, message.from, db, sendTelegramMsg, isAdmin);
-      res.status(200).send("OK");
-      return;
-    }
 
     // ----------------------------------------------------
     // Command: /start (Top Priority: Instant Response)
