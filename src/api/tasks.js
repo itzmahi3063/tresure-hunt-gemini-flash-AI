@@ -156,6 +156,36 @@ function buildSpecialTasks(telegramId, offers) {
 }
 // ---------------- /SPECIAL TASK ----------------
 
+let _cachedBotUsername = null;
+
+function tgApiGet(token, pathAndQuery) {
+  return new Promise((resolve, reject) => {
+    const cleanToken = String(token || "").trim();
+    const req = https.get(
+      {
+        hostname: "api.telegram.org",
+        port: 443,
+        path: `/bot${cleanToken}/${pathAndQuery}`,
+        family: 4,
+        timeout: 10000
+      },
+      (res) => {
+        let raw = "";
+        res.on("data", (chunk) => { raw += chunk; });
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(raw));
+          } catch (e) {
+            reject(new Error(`Invalid Telegram response (HTTP ${res.statusCode})`));
+          }
+        });
+      }
+    );
+    req.on("timeout", () => { req.destroy(new Error("Telegram API request timeout")); });
+    req.on("error", reject);
+  });
+}
+
 let _activeTasksCache = null;
 let _activeTasksCacheAt = 0;
 let _lastTasksPurgeAt = 0;
@@ -641,28 +671,31 @@ module.exports = async (req, res) => {
           return;
         }
 
-        channel = channel.trim().replace(/https?:\/\/t\.me\//i, "").replace(/^@/, "").trim();
+        channel = channel.trim().replace(/^https?:\/\/(www\.)?t\.me\//i, "").replace(/^@/, "").split("/")[0].split("?")[0].trim();
         if (!channel) {
           res.status(400).json({ error: "Invalid username format" });
           return;
         }
 
-        const chatId = "@" + channel;
+        const cleanBotToken = String(botToken || "").trim();
+        const chatId = /^-?\d+$/.test(channel) ? channel : ("@" + channel);
         try {
-          const botId = botToken.split(":")[0];
-          let botUsername = "Treasure Bot";
-          try {
-            const botMeRes = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-            const botMeData = await botMeRes.json();
-            if (botMeData.ok && botMeData.result && botMeData.result.username) {
-              botUsername = botMeData.result.username;
-            }
-          } catch(e) {}
+          const botId = cleanBotToken.split(":")[0];
+          let botUsername = _cachedBotUsername || "Treasure Bot";
+          if (!_cachedBotUsername) {
+            try {
+              const botMeData = await tgApiGet(cleanBotToken, "getMe");
+              if (botMeData && botMeData.ok && botMeData.result && botMeData.result.username) {
+                botUsername = botMeData.result.username;
+                _cachedBotUsername = botUsername;
+              }
+            } catch (e) {}
+          }
 
-          const memberRes = await fetch(
-            `https://api.telegram.org/bot${botToken}/getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${botId}`
+          const memberData = await tgApiGet(
+            cleanBotToken,
+            `getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${encodeURIComponent(botId)}`
           );
-          const memberData = await memberRes.json();
 
           if (!memberData.ok) {
             const desc = memberData.description || "";
@@ -698,14 +731,14 @@ module.exports = async (req, res) => {
 
           res.status(200).json({
             ok: true,
-            channel: "@" + channel,
+            channel: chatId,
             botUsername: botUsername,
-            message: `Verification successful! Bot is an administrator in @${channel}.`
+            message: `Verification successful! Bot is an administrator in ${chatId}.`
           });
           return;
         } catch (err) {
           console.error("verify_channel error in tasks.js:", err);
-          res.status(500).json({ error: "Internal server error verifying channel" });
+          res.status(500).json({ error: `Could not verify channel (${err && err.message ? err.message : "network error"}). Please try again.` });
           return;
         }
       }
@@ -772,10 +805,10 @@ module.exports = async (req, res) => {
           if (cleanChat) {
             const targetChatId = "@" + cleanChat;
             try {
-              const checkRes = await fetch(
-                `https://api.telegram.org/bot${botToken}/getChatMember?chat_id=${encodeURIComponent(targetChatId)}&user_id=${telegramId}`
+              const checkData = await tgApiGet(
+                botToken,
+                `getChatMember?chat_id=${encodeURIComponent(targetChatId)}&user_id=${encodeURIComponent(telegramId)}`
               );
-              const checkData = await checkRes.json();
 
               if (!checkData.ok) {
                 const desc = (checkData.description || "").toLowerCase();
