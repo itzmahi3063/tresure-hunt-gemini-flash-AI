@@ -15769,7 +15769,7 @@
         verifyBotActionBtn.disabled = false;
         verifyBotActionBtn.textContent = "Verify Bot";
 
-        if (res.ok && res.data && res.data.verified) {
+        if (res.ok && res.data && (res.data.verified || res.data.ok)) {
           isChannelVerified = true;
           verifiedChatUsername = res.data.channel;
           verifyFeedbackBox.className = "verify-feedback-box show success";

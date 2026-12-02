@@ -731,6 +731,7 @@ module.exports = async (req, res) => {
 
           res.status(200).json({
             ok: true,
+            verified: true,
             channel: chatId,
             botUsername: botUsername,
             message: `Verification successful! Bot is an administrator in ${chatId}.`
