@@ -1003,6 +1003,12 @@ const paidAgg = await withdrawalsCol.aggregate([
         return;
       }
 
+      if (String(action).indexOf("giveaway_") === 0) {
+        const gr = await require("../lib/giveaway").adminAction(db, botToken, action, req.query || {});
+        res.status(gr.status).json(gr.json);
+        return;
+      }
+
       res.status(400).json({ error: "Unknown GET action" });
       return;
     }
@@ -1012,6 +1018,12 @@ const paidAgg = await withdrawalsCol.aggregate([
     // ==========================================
     if (req.method === "POST") {
       const { action } = req.body || {};
+
+      if (String(action || "").indexOf("giveaway_") === 0) {
+        const gr = await require("../lib/giveaway").adminAction(db, botToken, action, req.body || {});
+        res.status(gr.status).json(gr.json);
+        return;
+      }
 
       // 1. Approve Withdrawal
       if (action === "approve_withdrawal") {
