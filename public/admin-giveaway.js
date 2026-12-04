@@ -149,10 +149,16 @@
     }
   }
 
+  function updateTotalUsd() {
+    var el = $("gwTotalUsd");
+    if (el) el.textContent = "~$" + usd($("gwTotal").value);
+  }
+
   function init() {
     var now = new Date(); var later = new Date(Date.now() + 7 * 864e5);
     var loc = function (d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
     $("gwStart").value = loc(now); $("gwEnd").value = loc(later);
+    $("gwTotal").addEventListener("input", updateTotalUsd);
     $("gwCategory").addEventListener("change", toggleChannelBox);
     $("gwChanOn").addEventListener("change", toggleChannelBox);
     $("gwPreviewBtn").addEventListener("click", preview);
@@ -162,6 +168,7 @@
     $("gwList").addEventListener("click", onListClick);
     var tab = document.querySelector('[data-tab="tabGiveaway"]');
     if (tab) tab.addEventListener("click", load);
+    updateTotalUsd();
     toggleChannelBox();
   }
   init();

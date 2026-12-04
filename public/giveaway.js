@@ -186,10 +186,6 @@
     return el;
   }
   function fmt(n) { return (Number(n) || 0).toLocaleString("en-US"); }
-  function usd(n) {
-    var rate = (typeof window.COIN_USD === "number" && window.COIN_USD > 0) ? window.COIN_USD : 0.00003;
-    return ((Number(n) || 0) * rate).toFixed(2);
-  }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function clock(ms) {
     var s = Math.max(0, Math.floor(ms / 1000));
@@ -247,7 +243,6 @@
       ".gw-box{flex:1;border-radius:14px;padding:9px 10px;background:var(--card-bg,#fff);border:1px solid rgba(127,127,127,.18);text-align:center}",
       ".gw-box small{display:block;font-size:10px;font-weight:700;color:var(--text-dim,#778d99);text-transform:uppercase;letter-spacing:.3px}",
       ".gw-box b{display:block;font-size:17px;font-weight:800;margin-top:2px}",
-      ".gw-usd{font-size:11px;font-weight:700;color:var(--text-dim,#778d99);margin-top:2px}",
       ".gw-prizes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}",
       ".gw-prize{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:10px;background:rgba(255,154,60,.18);color:#d9730d}",
       ".gw-timer{text-align:center;font-size:12px;font-weight:700;color:var(--text-dim,#778d99)}",
@@ -382,7 +377,7 @@
     kids.push(h("div", { class: "gw-title", text: g.title }));
     kids.push(h("div", { class: "gw-desc", text: t(g.category === "ads" ? "d_ads_" + (g.selection === "first" ? "first" : "draw") : (g.category === "deposit" ? "d_deposit_" + (g.selection || "top") : "d_" + g.category), { n: g.winnersCount, min: g.minDeposit || 0 }) }));
     kids.push(h("div", { class: "gw-pool" }, [
-      h("div", { class: "gw-box" }, [h("small", { text: t("pool") }), h("b", { text: "🪙 " + fmt(g.totalReward) }), h("div", { class: "gw-usd", text: "~$" + usd(g.totalReward) })]),
+      h("div", { class: "gw-box" }, [h("small", { text: t("pool") }), h("b", { text: "🪙 " + fmt(g.totalReward) })]),
       h("div", { class: "gw-box" }, [h("small", { text: t("winners") }), h("b", { text: String(g.winnersCount) })])
     ]));
     if (g.prizes && g.prizes.length) {
@@ -569,7 +564,7 @@
         h("div", { class: "gw-rank" }, [document.createTextNode(t("position")), h("b", { text: "#" + p.rank }), document.createTextNode(t("of") + " " + p.winners)]),
         h("div", { class: "gw-got", text: t("youGot") }),
         h("div", { class: "gw-amt" }, [h("span", { class: "n", text: "+" + fmt(p.reward) }), document.createTextNode(" 🪙")]),
-        h("p", { text: t("coins") + " (~$" + usd(p.reward) + ")", style: "margin-bottom:14px" }),
+        h("p", { text: t("coins"), style: "margin-bottom:14px" }),
         btn
       ]))
     ]);
@@ -612,7 +607,7 @@
         h("div", { class: "m" }, [
           h("b", { text: g.title }),
           h("span", { text: t("act_" + g.category) }),
-          h("em", { text: "🪙 " + fmt(g.totalReward) + " (~$" + usd(g.totalReward) + ")  ·  " + t("endsIn") + " " + clock(g.endAt - nowSrv()).replace(/:\d\d$/, "") })
+          h("em", { text: "🪙 " + fmt(g.totalReward) + "  ·  " + t("endsIn") + " " + clock(g.endAt - nowSrv()).replace(/:\d\d$/, "") })
         ]),
         btn
       ]);
