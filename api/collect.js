@@ -151,6 +151,9 @@ module.exports = withVpsFallback(async (req, res) => {
 
     handleMinerReferralReward(db, process.env.TELEGRAM_BOT_TOKEN, user).catch(() => {});
 
+    // Giveaway (Top Miner category): record mined coins. Fully guarded, can never block mining.
+    try { await require("../lib/giveaway").recordMined(db, user.telegramId, reward); } catch (_) {}
+
     res.status(200).json({
       balance: newBalance,
       lastMineCollectedAt: now,
