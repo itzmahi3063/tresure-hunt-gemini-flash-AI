@@ -564,6 +564,8 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
+      // Giveaway (Watch Ads category): count this server-credited Adsgram mission ad. Guarded: can never block a reward.
+      try { await require("../lib/giveaway").recordAd(db, user.telegramId, "adsgram"); } catch (_) {}
       const finalBalance = Number(updatedUser.balance || 0);
       res.status(200).json({
         ok: true,
@@ -846,6 +848,8 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
+      // Giveaway (Watch Ads category): count this server-credited Adsgram spin-ticket ad. Guarded: can never block a reward.
+      try { await require("../lib/giveaway").recordAd(db, user.telegramId, "adsgram"); } catch (_) {}
       res.status(200).json({
         ok: true,
         ticketAdded: 1,
@@ -1056,6 +1060,8 @@ module.exports = withVpsFallback(async (req, res) => {
       return;
     }
 
+    // Giveaway (Watch Ads category): count this server-credited ad (#1-10 Adsgram, #11-15 GigaPub). Guarded.
+    try { await require("../lib/giveaway").recordAd(db, user.telegramId, isGigapubAd ? "gigapub" : "adsgram"); } catch (_) {}
     handleActiveReferralReward(db, botToken, updatedUser).catch(() => {});
     const finalWatchedToday = Number(updatedUser.adsWatchedToday || newWatched);
     const finalEarnedToday = Number(updatedUser.adsEarnedToday || newEarned);
