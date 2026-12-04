@@ -20,6 +20,7 @@
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function fmt(n) { return (Number(n) || 0).toLocaleString("en-US"); }
+  function usd(n) { return ((Number(n) || 0) * 0.00003).toFixed(2); }
   function dt(ms) { return ms ? new Date(ms).toLocaleString() : "-"; }
   function msg(text, ok) { var b = $("gwMsg"); b.style.display = text ? "block" : "none"; b.style.color = ok ? "#10b981" : "#ef4444"; b.textContent = text || ""; }
 
@@ -72,7 +73,7 @@
       var box = $("gwPreview");
       if (!r.ok) { box.innerHTML = '<span style="color:#ef4444">' + esc(r.error || "Error") + "</span>"; return; }
       var shown = r.amounts.slice(0, 12).map(function (a, i) { return "#" + (i + 1) + ": <b>" + fmt(a) + "</b>"; }).join(" &nbsp;•&nbsp; ");
-      box.innerHTML = "Auto split (biggest → smallest) of <b>" + fmt(p.totalReward) + "</b> TREASURE coins across <b>" + r.count + "</b> winners:<br>" + shown + (r.count > 12 ? " … #" + r.count + ": <b>" + fmt(r.last) + "</b>" : "");
+      box.innerHTML = "Auto split (biggest → smallest) of <b>" + fmt(p.totalReward) + "</b> TREASURE coins (~$" + usd(p.totalReward) + ") across <b>" + r.count + "</b> winners:<br>" + shown + (r.count > 12 ? " … #" + r.count + ": <b>" + fmt(r.last) + "</b>" : "");
     });
   }
 
@@ -115,7 +116,7 @@
         return '<div style="border:1px solid var(--card-border);border-radius:12px;padding:12px;margin-bottom:10px">' +
           "<div><b>" + esc(g.title) + "</b> &nbsp; <span>" + (CAT[g.category] || g.category) + "</span> &nbsp; <b>" + phase + "</b></div>" +
           '<div style="font-size:12.5px;color:var(--text-dim);margin:6px 0">' + dt(g.startAt) + " → " + dt(g.endAt) +
-          "<br>Winners: " + g.winnersCount + " • Pool: " + fmt(g.totalReward) + " coins • " + (g.distribution === "equal" ? "equal split" : "big → small") +
+          "<br>Winners: " + g.winnersCount + " • Pool: " + fmt(g.totalReward) + " coins (~$" + usd(g.totalReward) + ") • " + (g.distribution === "equal" ? "equal split" : "big → small") +
           (g.adsRequired ? "<br>Ads needed: " + (g.adsRequired.adsgram ? "Adsgram " + g.adsRequired.adsgram : "") + (g.adsRequired.adsgram && g.adsRequired.gigapub ? " + " : "") + (g.adsRequired.gigapub ? "GigaPub " + g.adsRequired.gigapub : "") + " • " + (g.selection === "first" ? "first N to finish" : "random draw") : "") +
           (g.category === "deposit" ? "<br>Min deposit: " + (g.minDeposit ? g.minDeposit + " TON" : "any") + " • " + ({ top: "top depositors", draw: "random draw", first: "first N to qualify" })[g.selection || "top"] : "") +
           (g.channelsRequired ? "<br>Join condition: " + g.channels.map(esc).join(", ") : "<br>No join condition") +
