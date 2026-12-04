@@ -57,7 +57,9 @@
       d_miner: "গিভঅ্যাওয়ে শেষ হওয়ার আগে সবচেয়ে বেশি কয়েন মাইন করুন। টপ {n} জন জিতবে!",
       d_lottery: "নির্দিষ্ট চ্যানেল/গ্রুপে জয়েন করে থাকুন। {n} জন বিজয়ী লটারিতে বাছাই হবে!",
       yourRef: "আপনার রেফার", yourMined: "আপনার মাইন করা কয়েন", yourTicket: "আপনার টিকিট", active: "সক্রিয়",
-      rank: "অবস্থান", participate: "অংশগ্রহণ করুন", participating: "অংশ নিচ্ছেন ✔",
+      rank: "অবস্থান", participate: "অংশগ্রহণ করুন", participating: "অংশ নিচ্ছেন ✔", joinedLbl: "অংশ নিচ্ছেন ✔", later: "পরে দেখব",
+      annTitle: "গিভঅ্যাওয়ে চলছে!", annSub: "এখনই অংশ নিন এবং TREASURE কয়েন জিতুন", annOne: "এই মুহূর্তে একটি গিভঅ্যাওয়ে চলছে",
+      act_referral: "জিততে বন্ধুদের আমন্ত্রণ জানান", act_miner: "সবচেয়ে বেশি কয়েন মাইন করুন", act_ads: "জিততে অ্যাড দেখুন", act_deposit: "জিততে TON ডিপোজিট করুন", act_lottery: "জয়েন করুন এবং ভাগ্য পরীক্ষা করুন",
       auto: "আপনি স্বয়ংক্রিয়ভাবে অংশ নিচ্ছেন। চালিয়ে যান!", top: "লিডারবোর্ড", hide: "লুকান", empty: "এখনো কেউ নেই - প্রথম হোন!",
       stayWarn: "শেষ পর্যন্ত জয়েন থাকুন, নাহলে বাদ পড়বেন।",
       joinTitle: "অংশ নিতে জয়েন করুন", joinRules: "নিচের সব চ্যানেল / গ্রুপে জয়েন করুন, তারপর “চেক ও অংশগ্রহণ” চাপুন।",
@@ -80,7 +82,9 @@
       d_miner: "Добудьте больше всех монет. Топ {n} побеждают!",
       d_lottery: "Подпишитесь на каналы и оставайтесь. {n} победителей выбираются случайно!",
       yourRef: "Ваши рефералы", yourMined: "Ваша добыча", yourTicket: "Ваш билет", active: "Активен",
-      rank: "Место", participate: "Участвовать", participating: "Вы участвуете ✔",
+      rank: "Место", participate: "Участвовать", participating: "Вы участвуете ✔", joinedLbl: "ВЫ УЧАСТВУЕТЕ ✔", later: "Позже",
+      annTitle: "Розыгрыш LIVE!", annSub: "Участвуйте и выигрывайте монеты TREASURE", annOne: "Прямо сейчас идёт розыгрыш",
+      act_referral: "Приглашайте друзей и побеждайте", act_miner: "Добудьте больше всех монет", act_ads: "Смотрите рекламу и побеждайте", act_deposit: "Внесите TON для победы", act_lottery: "Участвуйте и испытайте удачу",
       auto: "Вы участвуете автоматически. Продолжайте!", top: "Рейтинг", hide: "Скрыть", empty: "Пока никого — будьте первым!",
       stayWarn: "Оставайтесь подписанными до конца, иначе вылетите.",
       joinTitle: "Подпишитесь для участия", joinRules: "Подпишитесь на ВСЕ каналы / группы ниже и нажмите «Проверить».",
@@ -103,7 +107,9 @@
       d_miner: "عدّن أكبر عدد من العملات. أفضل {n} يفوزون!",
       d_lottery: "انضم للقنوات المطلوبة وابقَ فيها. يتم اختيار {n} فائزاً عشوائياً!",
       yourRef: "إحالاتك", yourMined: "عملاتك المعدّنة", yourTicket: "تذكرتك", active: "نشطة",
-      rank: "المركز", participate: "شارك", participating: "أنت مشارك ✔",
+      rank: "المركز", participate: "شارك", participating: "أنت مشارك ✔", joinedLbl: "أنت مشارك ✔", later: "ربما لاحقاً",
+      annTitle: "السحب مباشر الآن!", annSub: "شارك الآن واربح عملات TREASURE", annOne: "يوجد سحب جارٍ الآن",
+      act_referral: "ادعُ أصدقاءك للفوز", act_miner: "عدّن أكبر عدد من العملات", act_ads: "شاهد الإعلانات للفوز", act_deposit: "أودع TON للفوز", act_lottery: "انضم وجرّب حظك",
       auto: "أنت مشارك تلقائياً. واصل!", top: "لوحة المتصدرين", hide: "إخفاء", empty: "لا أحد بعد - كن الأول!",
       stayWarn: "ابقَ منضماً حتى النهاية وإلا ستُستبعد.",
       joinTitle: "انضم للمشاركة", joinRules: "انضم إلى جميع القنوات / المجموعات أدناه ثم اضغط «تحقق وشارك».",
@@ -114,13 +120,49 @@
       verifyFail: "تعذر التحقق الآن. حاول مرة أخرى.", done: "تمت مشاركتك! حظاً موفقاً 🍀",
       congrats: "مبروك!", youWon: "لقد فزت بالسحب", position: "مركزك", of: "من",
       youGot: "حصلت على", collect: "رائع!", close: "إغلاق", none: "لا يوجد سحب نشط الآن."
+    },
+    hi: {
+      giveaway: "गिवअवे", live: "लाइव", upcoming: "जल्द शुरू होगा", endsIn: "समाप्त होगा", startsIn: "शुरू होगा",
+      pool: "इनाम राशि", winners: "विजेता", coins: "TREASURE कॉइन", prizes: "इनाम",
+      cat_referral: "रेफरल रेस", cat_miner: "टॉप माइनर रेस", cat_lottery: "लकी ड्रॉ", cat_ads: "विज्ञापन देखें",
+      cat_deposit: "डिपॉज़िट", d_deposit_top: "TON डिपॉज़िट करें (टास्क पोस्ट करें)। टॉप {n} डिपॉज़िटर जीतेंगे!", d_deposit_draw: "भाग लेने के लिए डिपॉज़िट करें। {n} विजेता रैंडम चुने जाएंगे!", d_deposit_first: "{min} TON डिपॉज़िट करें। पहले {n} क्वालिफाई करने वाले जीतेंगे!", yourDeposits: "आपके डिपॉज़िट", depositNow: "💎 अभी डिपॉज़िट करें", depositHint: "टास्क पोस्ट करके डिपॉज़िट करें (Earn → Post Task)। ऑन-चेन कन्फर्म पेमेंट अपने आप गिने जाएंगे।", depositDone: "डिपॉज़िट पूरा ✔ आप शामिल हैं!", depositMin: "न्यूनतम: {min} TON", depositAny: "कोई भी राशि मान्य है",
+      d_ads_first: "आवश्यक विज्ञापन देखें। पहले {n} पूरा करने वाले जीतेंगे!", d_ads_draw: "भाग लेने के लिए आवश्यक विज्ञापन देखें। {n} विजेता रैंडम चुने जाएंगे!",
+      adsgramAds: "Adsgram विज्ञापन", gigapubAds: "GigaPub विज्ञापन", adsDone: "सभी विज्ञापन पूरे ✔ आप शामिल हैं!", adsKeep: "बार भरने के लिए Earn / Spin / Missions से विज्ञापन देखें।",
+      d_referral: "गिवअवे समाप्त होने से पहले सबसे ज़्यादा दोस्तों को आमंत्रित करें। टॉप {n} जीतेंगे!",
+      d_miner: "गिवअवे समाप्त होने से पहले सबसे ज़्यादा कॉइन माइन करें। टॉप {n} जीतेंगे!",
+      d_lottery: "सभी आवश्यक चैनलों से जुड़ें और जुड़े रहें। {n} विजेता रैंडम चुने जाएंगे!",
+      yourRef: "आपके रेफरल", yourMined: "आपके माइन किए कॉइन", yourTicket: "आपका टिकट", active: "सक्रिय",
+      rank: "रैंक", participate: "शामिल हों", participating: "शामिल हैं ✔", joinedLbl: "शामिल हैं ✔", later: "बाद में",
+      annTitle: "गिवअवे लाइव है!", annSub: "अभी जुड़ें और TREASURE कॉइन जीतें", annOne: "अभी एक गिवअवे चल रहा है",
+      act_referral: "जीतने के लिए दोस्तों को आमंत्रित करें", act_miner: "सबसे ज़्यादा कॉइन माइन करें", act_ads: "जीतने के लिए विज्ञापन देखें", act_deposit: "जीतने के लिए TON डिपॉज़िट करें", act_lottery: "जुड़ें और अपनी किस्मत आज़माएं",
+      auto: "आप अपने आप शामिल हैं। जारी रखें!", top: "लीडरबोर्ड", hide: "छिपाएं", empty: "अभी कोई नहीं - पहले बनें!",
+      stayWarn: "अंत तक जुड़े रहें, वरना आपको हटा दिया जाएगा।",
+      joinTitle: "भाग लेने के लिए जुड़ें", joinRules: "नीचे दिए गए सभी चैनलों / ग्रुप से जुड़ें, फिर “चेक करें और जुड़ें” दबाएं।",
+      rule1: "गिवअवे समाप्त होने तक आपको हर एक में जुड़े रहना होगा।",
+      rule2: "यदि आप समाप्त होने से पहले किसी को भी छोड़ते हैं, तो आप गिवअवे से बाहर हो जाएंगे।",
+      rule3: "छोड़ने के बाद फिर से जुड़ने पर आपकी गिनती शून्य से शुरू होगी।",
+      join: "जुड़ें", check: "चेक करें और जुड़ें", checking: "जांच हो रही है…", notJoined: "आप अभी तक नहीं जुड़े हैं:",
+      verifyFail: "अभी सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।", done: "आप शामिल हो गए हैं! शुभकामनाएं 🍀",
+      congrats: "बधाई हो!", youWon: "आपने गिवअवे जीता है", position: "आपकी रैंक", of: "/",
+      youGot: "आपको मिले", collect: "शानदार!", close: "बंद करें", none: "अभी कोई सक्रिय गिवअवे नहीं है।"
     }
   };
-  var FORCE_ENGLISH = true; // all giveaway texts in English; set false to follow the Telegram language again
+  var FORCE_ENGLISH = false;
   function lang() {
     if (FORCE_ENGLISH) return "en";
     try {
-      var c = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || document.documentElement.lang || "en";
+      var activePill = document.querySelector("#languageModal .lang-option-pill.active[data-lang]");
+      if (activePill) {
+        var pc = String(activePill.getAttribute("data-lang") || "").slice(0, 2).toLowerCase();
+        if (TEXT[pc]) return pc;
+      }
+      var tgUid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "me";
+      var saved = localStorage.getItem("hoocooh_lang_" + tgUid);
+      if (saved) {
+        var sc = String(saved).slice(0, 2).toLowerCase();
+        if (TEXT[sc]) return sc;
+      }
+      var c = document.documentElement.lang || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || "en";
       c = String(c).slice(0, 2).toLowerCase();
       return TEXT[c] ? c : "en";
     } catch (e) { return "en"; }
@@ -266,7 +308,7 @@
   /* ------------------------------------------------------------------ floating button */
   function buildFab() {
     if (fab) return;
-    fab = h("button", { class: "gw-fab", type: "button", "aria-label": "Giveaway", hidden: "" }, [
+    fab = h("button", { class: "gw-fab", type: "button", "aria-label": t("giveaway"), hidden: "" }, [
       h("div", { class: "gw-orb" }, [
         h("div", { class: "gw-ring" }), h("div", { class: "gw-pulse" }), h("div", { class: "gw-pulse b" }),
         h("div", { class: "gw-icon", text: "🎁" }),
@@ -277,8 +319,17 @@
     fab.addEventListener("click", function () { openSheet(); });
     document.body.appendChild(fab);
   }
+  function refreshLangUi() {
+    if (fab) {
+      fab.setAttribute("aria-label", t("giveaway"));
+      var lv = fab.querySelector(".gw-live"); if (lv) lv.textContent = t("live");
+      var lb = fab.querySelector(".gw-label"); if (lb) lb.textContent = t("giveaway");
+    }
+    if (sheet) openSheet();
+  }
   function updateFab() {
     buildFab();
+    refreshLangUi();
     if (liveList().length) fab.removeAttribute("hidden"); else { fab.setAttribute("hidden", ""); closeSheet(); }
   }
 
@@ -292,7 +343,7 @@
     closeSheet();
     var body = h("div", {});
     sheet = h("div", { class: "gw-ov", onclick: function (e) { if (e.target === sheet) closeSheet(); } }, [
-      h("div", { class: "gw-sheet" }, [
+      h("div", { class: "gw-sheet", dir: lang() === "ar" ? "rtl" : "ltr" }, [
         h("div", { class: "gw-head" }, [h("b", { text: "🎁 " + t("giveaway") }), h("button", { class: "gw-x", type: "button", text: "✕", onclick: closeSheet })]),
         body
       ])
@@ -611,9 +662,32 @@
   }
   function start() {
     injectStyle();
+    var lastLang = lang();
+    function checkLangChange() {
+      var cur = lang();
+      if (cur !== lastLang) {
+        lastLang = cur;
+        refreshLangUi();
+      }
+    }
+    var lm = document.getElementById("languageModal");
+    if (lm) {
+      lm.addEventListener("click", function (e) {
+        if (e.target && e.target.closest && e.target.closest(".lang-option-pill")) {
+          setTimeout(checkLangChange, 40);
+        }
+      });
+      if (typeof MutationObserver === "function") {
+        try {
+          new MutationObserver(function () { setTimeout(checkLangChange, 20); })
+            .observe(lm, { subtree: true, attributes: true, attributeFilter: ["class"] });
+        } catch (e) {}
+      }
+    }
     var tries = 0;
     var wait = setInterval(function () {
       tries++;
+      checkLangChange();
       if (appReady() || tries > 40) {
         clearInterval(wait);
         refresh(true).then(showPopups);
