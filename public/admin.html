@@ -610,7 +610,8 @@
     <button class="tab-btn" data-tab="tabBroadcast">📢 Broadcast</button>
     <button class="tab-btn" data-tab="tabFunds">⛏️ Miner Level & Funds</button>
     <button class="tab-btn" data-tab="tabUsers">👥 Users & Anti-Cheat</button>
-    <button class="tab-btn" data-tab="tabTasks">📋 Tasks & Economy</button>
+    <button class="tab-btn" data-tab="tabTasks">📋 Tasks &amp; Economy</button>
+    <button class="tab-btn" data-tab="tabGiveaway">🎁 Giveaway</button>
     <button class="tab-btn" data-tab="tabBot">🤖 Bot & Webhook</button>
   </nav>
 
@@ -1217,6 +1218,150 @@
         🛡️ <strong>Stealth / Anti-Detection Mode:</strong>
         <br>
         Only requests from your exact Telegram ID will trigger the Admin Panel. If any other player sends <code>/admin</code>, the bot will remain completely silent and send no message back.
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- TAB 7: GIVEAWAY (Create & Manage)          -->
+  <!-- ========================================== -->
+  <section class="view-panel" id="tabGiveaway">
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>🎁 Create New Giveaway</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select id="gwCategory" class="form-select">
+            <option value="referral">👥 Referral Race</option>
+            <option value="miner">⛏️ Top Miner Race</option>
+            <option value="lottery">🎰 Lucky Draw (Lottery)</option>
+            <option value="ads">📺 Watch Ads</option>
+            <option value="deposit">💎 Deposit (TON)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giveaway Title</label>
+          <input type="text" id="gwTitle" class="form-input" placeholder="e.g. Weekend Mega Giveaway">
+        </div>
+      </div>
+
+      <div id="gwCatHint" style="font-size: 12.5px; color: var(--text-dim); margin: -4px 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--card-border);"></div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label">Winners Count</label>
+          <input type="number" id="gwWinners" class="form-input" min="1" max="300" value="5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Reward (Coins)</label>
+          <input type="number" id="gwTotal" class="form-input" min="10" value="5000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Reward Distribution</label>
+          <select id="gwDist" class="form-select">
+            <option value="descending">Big → Small (Rank Based)</option>
+            <option value="equal">Equal Split</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <button type="button" class="btn-secondary" id="gwPreviewBtn" style="font-size: 12px; padding: 6px 12px;">👁️ Preview Prize Split</button>
+        <div id="gwPreview" style="font-size: 12.5px; color: var(--text-dim); margin-top: 8px; line-height: 1.5;"></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label">Start Date &amp; Time</label>
+          <input type="datetime-local" id="gwStart" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">End Date &amp; Time</label>
+          <input type="datetime-local" id="gwEnd" class="form-input">
+        </div>
+      </div>
+
+      <!-- Watch Ads options -->
+      <div id="gwAdsBox" style="display: none; padding: 12px; border-radius: 12px; border: 1px solid var(--card-border); margin-bottom: 14px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Adsgram Ads Needed</label>
+            <input type="number" id="gwAdsgram" class="form-input" min="0" value="5">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">GigaPub Ads Needed</label>
+            <input type="number" id="gwGigapub" class="form-input" min="0" value="5">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Winner Selection</label>
+            <select id="gwSelection" class="form-select">
+              <option value="draw">Random Draw (Finishers)</option>
+              <option value="first">First N to Finish</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deposit options -->
+      <div id="gwDepBox" style="display: none; padding: 12px; border-radius: 12px; border: 1px solid var(--card-border); margin-bottom: 14px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Minimum Deposit (TON, 0 = any)</label>
+            <input type="number" id="gwMinDep" class="form-input" min="0" step="0.01" value="0.15">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Winner Selection</label>
+            <select id="gwDepSelection" class="form-select">
+              <option value="top">Top Depositors</option>
+              <option value="draw">Random Draw</option>
+              <option value="first">First N to Qualify</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Channel Join Condition -->
+      <div id="gwChanToggleRow" class="form-group" style="display: flex; align-items: center; gap: 8px;">
+        <input type="checkbox" id="gwChanOn" style="width: 18px; height: 18px; cursor: pointer;">
+        <label for="gwChanOn" style="font-size: 13.5px; font-weight: 700; cursor: pointer;">
+          Require users to join Telegram Channel / Group(s)
+        </label>
+      </div>
+
+      <div id="gwChanBox" style="display: none; padding: 12px; border-radius: 12px; border: 1px solid var(--card-border); margin-bottom: 14px;">
+        <div style="font-size: 12px; color: var(--text-dim); margin-bottom: 10px;">
+          Bot must be an <strong>Admin</strong> in each channel/group. Enter <code>@username</code> or numeric chat ID + invite link.
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+          <input type="text" id="gwCh1" class="form-input" placeholder="#1 Channel @username or -100...">
+          <input type="text" id="gwChLink1" class="form-input" placeholder="#1 Invite link (https://t.me/...)">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+          <input type="text" id="gwCh2" class="form-input" placeholder="#2 Channel @username (optional)">
+          <input type="text" id="gwChLink2" class="form-input" placeholder="#2 Invite link (optional)">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+          <input type="text" id="gwCh3" class="form-input" placeholder="#3 Channel @username (optional)">
+          <input type="text" id="gwChLink3" class="form-input" placeholder="#3 Invite link (optional)">
+        </div>
+        <button type="button" class="btn-secondary" id="gwChanCheckBtn" style="font-size: 12px; padding: 6px 12px;">🔍 Check Bot Admin Status</button>
+        <div id="gwChanCheck" style="font-size: 12.5px; margin-top: 8px;"></div>
+      </div>
+
+      <div id="gwMsg" style="display: none; font-size: 13px; font-weight: 700; margin-bottom: 12px;"></div>
+      <button type="button" class="btn-primary" id="gwCreateBtn">🎁 Launch Giveaway</button>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>All Giveaways</span>
+        <button type="button" class="btn-secondary" id="gwRefreshBtn" style="font-size: 12px; padding: 4px 10px;">🔄 Refresh</button>
+      </div>
+      <div id="gwList">
+        <div style="color: var(--text-dim);">Click Refresh or open this tab to load giveaways.</div>
       </div>
     </div>
   </section>
@@ -3767,5 +3912,6 @@
 
 })();
 </script>
+<script src="/admin-giveaway.js"></script>
 </body>
 </html>
