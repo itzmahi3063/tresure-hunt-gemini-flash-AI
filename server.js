@@ -165,6 +165,7 @@ const apiHandlers = {
   referral: require("./api/referral"),
   tasks: require("./api/tasks"),
   tgrassWebhook: require("./api/tgrass-webhook"),
+  giveaway: require("./api/giveaway"),
   upgrade: require("./api/upgrade"),
   user: require("./api/user"),
   wallet: require("./api/wallet"),
@@ -401,6 +402,11 @@ try {
         vpsDrainTimer = setTimeout(drainTick, (bRes.locked || bRes.paused) ? 5000 : 2000);
       }
 
+      // 2b. Giveaways: finish ended ones (pay rewards) + detect users who left the required channels
+      try {
+        await require("./lib/giveaway").processGiveaways(db, botToken, 25000);
+      } catch (_) {}
+
       // 3. Maintenance purges
       await purgeExpiredCompletedTasks(db.collection("tasks")).catch(() => {});
       await purgeAllExcessWithdrawals(db.collection("withdrawals")).catch(() => {});
@@ -428,6 +434,7 @@ try {
               { _id: t._id },
               { $set: { status: "active", paid: true, paidAt: now, txHash: resCheck.txHash } }
             );
+            try { await require("./lib/giveaway").recordDeposit(db, t.creatorId, String(t._id), resCheck.tonReceived || t.tonCost); } catch (_) {}
             if (t.creatorId && botToken) {
               await notifyUserTaskActivated(botToken, t.creatorId, t, resCheck.txHash).catch(() => {});
             }
