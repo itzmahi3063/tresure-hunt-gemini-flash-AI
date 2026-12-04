@@ -159,6 +159,8 @@
     var loc = function (d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
     $("gwStart").value = loc(now); $("gwEnd").value = loc(later);
     $("gwTotal").addEventListener("input", updateTotalUsd);
+    $("gwTotal").addEventListener("change", updateTotalUsd);
+    $("gwTotal").addEventListener("keyup", updateTotalUsd);
     $("gwCategory").addEventListener("change", toggleChannelBox);
     $("gwChanOn").addEventListener("change", toggleChannelBox);
     $("gwPreviewBtn").addEventListener("click", preview);
