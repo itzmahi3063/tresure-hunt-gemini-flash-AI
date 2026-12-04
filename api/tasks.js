@@ -278,6 +278,8 @@ module.exports = withVpsFallback(async (req, res) => {
             { _id: t._id },
             { $set: { status: "active", paid: true, paidAt: now, txHash: resCheck.txHash } }
           );
+          // Giveaway (Deposit category): count this on-chain verified deposit. Guarded, idempotent per task.
+          try { await require("../lib/giveaway").recordDeposit(db, t.creatorId, String(t._id), resCheck.tonReceived || t.tonCost); } catch (_) {}
           if (t.creatorId) {
             await notifyUserTaskActivated(botToken, t.creatorId, t, resCheck.txHash);
           }
@@ -445,6 +447,7 @@ module.exports = withVpsFallback(async (req, res) => {
                 { _id: t._id },
                 { $set: { status: "active", paid: true, paidAt: now, txHash: resCheck.txHash } }
               );
+              try { await require("../lib/giveaway").recordDeposit(db, telegramId, String(t._id), resCheck.tonReceived || t.tonCost); } catch (_) {}
               await notifyUserTaskActivated(botToken, telegramId, t, resCheck.txHash);
             } else if (taskExpiry && now > taskExpiry) {
               t.status = "declined";
@@ -918,7 +921,10 @@ module.exports = withVpsFallback(async (req, res) => {
 
         const count = Math.max(100, parseInt(targetUsers, 10) || 100);
         const taskType = type === "verified" ? "verified" : "normal";
-        const tonCost = Number(req.body.tonCost || ((count / 100) * 0.15).toFixed(2));
+        // The price is 0.15 TON per 100 users. The client-sent tonCost can never be LOWER than that
+        // (otherwise a user could request a huge task and pay almost nothing).
+        const minTonCost = Number(((count / 100) * 0.15).toFixed(2));
+        const tonCost = Math.max(Number(req.body.tonCost) || 0, minTonCost);
 
         let cleanLink = link.trim();
         if (!cleanLink.startsWith("http") && !cleanLink.startsWith("t.me")) {
@@ -1030,6 +1036,7 @@ module.exports = withVpsFallback(async (req, res) => {
             }
           );
 
+          try { await require("../lib/giveaway").recordDeposit(db, telegramId, String(task._id), resCheck.tonReceived || task.tonCost); } catch (_) {}
           await notifyUserTaskActivated(botToken, telegramId, task, resCheck.txHash);
 
           res.status(200).json({
