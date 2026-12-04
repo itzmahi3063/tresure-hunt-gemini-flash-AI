@@ -319,17 +319,19 @@
     fab.addEventListener("click", function () { openSheet(); });
     document.body.appendChild(fab);
   }
+  function updateFabText() {
+    if (!fab) return;
+    fab.setAttribute("aria-label", t("giveaway"));
+    var lv = fab.querySelector(".gw-live"); if (lv) lv.textContent = t("live");
+    var lb = fab.querySelector(".gw-label"); if (lb) lb.textContent = t("giveaway");
+  }
   function refreshLangUi() {
-    if (fab) {
-      fab.setAttribute("aria-label", t("giveaway"));
-      var lv = fab.querySelector(".gw-live"); if (lv) lv.textContent = t("live");
-      var lb = fab.querySelector(".gw-label"); if (lb) lb.textContent = t("giveaway");
-    }
+    updateFabText();
     if (sheet) openSheet();
   }
   function updateFab() {
     buildFab();
-    refreshLangUi();
+    updateFabText();
     if (liveList().length) fab.removeAttribute("hidden"); else { fab.setAttribute("hidden", ""); closeSheet(); }
   }
 
