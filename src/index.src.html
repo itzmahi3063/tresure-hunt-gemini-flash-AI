@@ -13812,17 +13812,14 @@
         return;
       }
 
-      var isReward = (watched === 0);
-      var adNetName = isReward ? "Adsgram Reward" : "Adsgram Interstitial";
+      var adNetName = "Adsgram Reward";
 
       sheetStartAdBtn.disabled = true;
       sheetStartAdBtn.innerHTML = '<span>⏳ Loading ' + adNetName + ' Ad...</span>';
 
       var startedAt = Date.now();
       var minWatchMs = 9000;
-      var playWatchPromise = isReward 
-        ? showAdsgramAd(ADSGRAM_REWARD_BLOCK_ID) 
-        : showAdsgramAd(ADSGRAM_INTERSTITIAL_BLOCK_ID);
+      var playWatchPromise = showAdsgramAd(ADSGRAM_REWARD_BLOCK_ID);
 
       playWatchPromise
         .then(function() {
@@ -13843,12 +13840,7 @@
             function doClaim() {
               adsApiPost(postData).then(function(res) {
                 if (res && res.ok && res.data) {
-                  if (watched === 0) {
-                    updateS2sWaitingModal("✅ Server confirmed! Crediting reward...", true);
-                  }
                   setTimeout(function() {
-                    if (watched === 0) closeS2sWaitingModal();
-
                     var resData = res.data;
                     user.balance = resData.newBalance !== undefined ? resData.newBalance : (Number(user.balance || 0) + (window.WATCH_AD_REWARD || 10));
                     user.adsWatchedToday = resData.adsWatchedToday !== undefined ? resData.adsWatchedToday : (watched + 1);
@@ -13871,34 +13863,21 @@
                     if (tg && tg.HapticFeedback) {
                       try { tg.HapticFeedback.notificationOccurred("success"); } catch(e) {}
                     }
-                  }, (watched === 0 ? 600 : 100));
+                  }, 100);
                 } else {
-                  if (watched === 0) closeS2sWaitingModal();
                   sheetStartAdBtn.disabled = false;
                   sheetStartAdBtn.innerHTML = '<span>▶ Watch Ad & Earn</span>';
                   var errTxt = (res && res.data && res.data.error) || (res && res.error) || "Reward claim failed. Please try again.";
                   showToast("⚠️ " + errTxt);
                 }
               }).catch(function() {
-                if (watched === 0) closeS2sWaitingModal();
                 sheetStartAdBtn.disabled = false;
                 sheetStartAdBtn.innerHTML = '<span>▶ Watch Ad & Earn</span>';
                 showToast("⚠️ Network issue while claiming reward.");
               });
             }
 
-            if (watched === 0) {
-              openS2sWaitingModal(
-                "Verifying ad view with Adsgram server...",
-                "Waiting for server confirmation...",
-                2,
-                function(isEarlyVerified) {
-                  doClaim();
-                }
-              );
-            } else {
-              doClaim();
-            }
+            doClaim();
           }
 
           var requiresCaptcha = (watched > 0 && ((watched + 1) % 3 === 0));
