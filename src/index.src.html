@@ -13812,14 +13812,17 @@
         return;
       }
 
-      var adNetName = "Adsgram Reward";
+      var isReward = (watched < 3);
+      var adNetName = isReward ? "Adsgram Reward" : "Adsgram Interstitial";
 
       sheetStartAdBtn.disabled = true;
       sheetStartAdBtn.innerHTML = '<span>⏳ Loading ' + adNetName + ' Ad...</span>';
 
       var startedAt = Date.now();
       var minWatchMs = 9000;
-      var playWatchPromise = showAdsgramAd(ADSGRAM_REWARD_BLOCK_ID);
+      var playWatchPromise = isReward
+        ? showAdsgramAd(ADSGRAM_REWARD_BLOCK_ID)
+        : showAdsgramAd(ADSGRAM_INTERSTITIAL_BLOCK_ID);
 
       playWatchPromise
         .then(function() {
