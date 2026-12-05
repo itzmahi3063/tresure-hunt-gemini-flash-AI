@@ -389,6 +389,19 @@ async function userStatus(db, botToken, user) {
   let nextStart = null;
   for (const g of gws) {
     if (g.startAt > now) { if (nextStart === null || g.startAt < nextStart) nextStart = g.startAt; continue; }
+    if (g.channelsRequired && botToken) {
+      try {
+        const entry = await EN(db).findOne({ giveawayId: g._id, userId: String(user.telegramId) }, { projection: { _id: 1, joined: 1, lastCheckedAt: 1 } });
+        if (entry && entry.joined && (Number(entry.lastCheckedAt) || 0) < now - 60000) {
+          const chk = await checkAllChannels(botToken, g.channels, user.telegramId);
+          if (chk.missing && chk.missing.length > 0) {
+            await EN(db).updateOne({ _id: entry._id }, { $set: { joined: false, leftAt: now, updatedAt: now, lastCheckedAt: now } });
+          } else {
+            await EN(db).updateOne({ _id: entry._id }, { $set: { lastCheckedAt: now } });
+          }
+        }
+      } catch (_) {}
+    }
     giveaways.push(await viewFor(db, g, user.telegramId, now));
   }
   return {

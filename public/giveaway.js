@@ -595,9 +595,17 @@
   var annEl = null;
   function closeAnn() { if (annEl && annEl.parentNode) annEl.parentNode.removeChild(annEl); annEl = null; }
   function announce() {
-    var fresh = liveList().filter(function (g) { return !S.announced[g.id]; });
+    var fresh = liveList().filter(function (g) {
+      if (S.announced[g.id]) return false;
+      if (g.channelsRequired) return !(g.my && g.my.joined);
+      try { if (localStorage.getItem("gw_ann_" + g.id)) return false; } catch (e) {}
+      return true;
+    });
     if (!fresh.length || annEl) return;
-    fresh.forEach(function (g) { S.announced[g.id] = true; });
+    fresh.forEach(function (g) {
+      S.announced[g.id] = true;
+      if (!g.channelsRequired) { try { localStorage.setItem("gw_ann_" + g.id, "1"); } catch (e) {} }
+    });
     var rows = fresh.map(function (g) {
       var needs = g.channelsRequired && !g.my.joined;
       var isDone = g.channelsRequired && g.my.joined;
