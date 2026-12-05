@@ -16920,11 +16920,20 @@
         txListEl.querySelectorAll(".wallet-tx-link").forEach(function(a) {
           a.addEventListener("click", function(e) {
             e.preventDefault();
-            var h = a.getAttribute("data-txhash");
+            var h = (a.getAttribute("data-txhash") || "").trim();
             var aVal = a.getAttribute("data-txamt");
             var uVal = a.getAttribute("data-txusdt");
             var net = a.getAttribute("data-txnet");
-            showToast("Tx: " + (h ? h.substring(0, 16) + "..." : "Pending") + " (" + net + ": $" + uVal + " USDT)");
+            if (h && !/^pending$/i.test(h)) {
+              var txUrl = "https://tonviewer.com/transaction/" + encodeURIComponent(h);
+              if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openLink) {
+                window.Telegram.WebApp.openLink(txUrl);
+              } else {
+                window.open(txUrl, "_blank");
+              }
+              return;
+            }
+            showToast("Tx: Pending (" + net + ": $" + uVal + " USDT)");
           });
         });
       }
