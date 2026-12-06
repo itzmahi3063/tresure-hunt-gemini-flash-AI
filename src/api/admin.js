@@ -1063,7 +1063,8 @@ const paidAgg = await withdrawalsCol.aggregate([
           return;
         }
 
-        if (w.status !== "PENDING") {
+        const isStaleProcessing = w.status === "PROCESSING" && !w.txHash && (Date.now() - (Number(w.processingAt) || 0) > 90000);
+        if (w.status !== "PENDING" && !isStaleProcessing) {
           res.status(400).json({ error: `Withdrawal has already been processed (Current status: ${w.status}). Cannot approve again.` });
           return;
         }
@@ -1086,9 +1087,16 @@ const paidAgg = await withdrawalsCol.aggregate([
           autoPayMsg = "Already confirmed on-chain (re-using txHash)";
         }
 
-        // ATOMIC CLAIM: move PENDING -> PROCESSING
+        // ATOMIC CLAIM: move PENDING (or stale PROCESSING > 90s) -> PROCESSING
+        const claimFilter = {
+          ...wQuery,
+          $or: [
+            { status: "PENDING" },
+            { status: "PROCESSING", txHash: { $in: ["", null] }, processingAt: { $lt: now - 90000 } }
+          ]
+        };
         const claimPayoutRes = await withdrawalsCol.updateOne(
-          { ...wQuery, status: "PENDING" },
+          claimFilter,
           { $set: { status: "PROCESSING", processingAt: now } }
         );
         if (!claimPayoutRes || claimPayoutRes.modifiedCount === 0) {

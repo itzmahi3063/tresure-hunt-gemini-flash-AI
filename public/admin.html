@@ -2414,9 +2414,11 @@
               break;
             }
             console.warn(`[Auto-Pay] Item ${w.id} attempt ${attempt + 1} failed:`, errDetail);
+            autoPayCurrentDetail.innerHTML = `Paying <strong>${i + 1} of ${totalCount}</strong>: ${userLabel} &mdash; <span style="color: #ef4444; font-weight: 700;">⚠️ ${escapeHtml(errDetail)}</span>`;
           }
         } catch(e) {
           console.error(`[Auto-Pay] Network error on item ${w.id} attempt ${attempt + 1}:`, e);
+          autoPayCurrentDetail.innerHTML = `Paying <strong>${i + 1} of ${totalCount}</strong>: ${userLabel} &mdash; <span style="color: #ef4444; font-weight: 700;">⚠️ Network error: ${escapeHtml(e && e.message ? e.message : "Request failed")}</span>`;
         }
       }
 

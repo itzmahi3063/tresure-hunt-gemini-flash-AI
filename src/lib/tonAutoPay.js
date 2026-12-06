@@ -646,6 +646,7 @@ async function dispatchTonPayout(toAddress, amount, memo = "TREASURE Mine Payout
     const boc = extCell.toBoc();
 
     const broadcastStartTime = Math.floor(Date.now() / 1000) - 10;
+    const expectedSeqno = currentSeqno + 1;
 
     // Broadcast on-chain transfer with multi-attempt failover and LiteServer timeout recovery
     let broadcastOk = false;
@@ -722,7 +723,6 @@ async function dispatchTonPayout(toAddress, amount, memo = "TREASURE Mine Payout
 
     // STRICT ON-CHAIN CONFIRMATION CHECK:
     // Verify that validators actually executed the transaction by checking seqno AND transactions ledger!
-    const expectedSeqno = currentSeqno + 1;
     let confirmedOnChain = false;
     let confirmedTxHash = null;
 
