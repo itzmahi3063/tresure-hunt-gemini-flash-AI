@@ -147,12 +147,26 @@ async function sendTelegramMsg(botToken, chatId, text, options = {}) {
       error_code: data.error_code
     });
 
-    // Fallback: If Telegram rejected due to HTML parse / entity issue, retry immediately with plain text!
-    if (data.description && (
-      data.description.toLowerCase().includes("parse") ||
-      data.description.toLowerCase().includes("entity") ||
-      data.description.toLowerCase().includes("tag")
-    )) {
+    // Fallback: If Telegram rejected due to custom_emoji / HTML parse / entity issue, retry cleanly!
+    const descLower = String(data.description || "").toLowerCase();
+    if (descLower.includes("emoji") || descLower.includes("parse") || descLower.includes("entity") || descLower.includes("tag")) {
+      const hasTgEmoji = /<\/?tg-emoji\b/i.test(String(text));
+      if (hasTgEmoji) {
+        const cleanHtmlText = String(text).replace(/<\/?tg-emoji[^>]*>/gi, "");
+        const htmlRetryPayload = Object.assign({}, payload);
+        if (options.photoUrl) htmlRetryPayload.caption = cleanHtmlText;
+        else htmlRetryPayload.text = cleanHtmlText;
+        const htmlRetryRes = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(htmlRetryPayload)
+        });
+        const htmlRetryData = await htmlRetryRes.json();
+        if (htmlRetryData.ok) {
+          return { ok: true, result: htmlRetryData.result };
+        }
+      }
+
       console.log("sendTelegramMsg: Retrying with clean plain text fallback...");
       const plainPayload = Object.assign({}, payload);
       delete plainPayload.parse_mode;

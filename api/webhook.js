@@ -243,9 +243,21 @@ async function sendTelegramMsg(botToken, chatId, text, options = {}) {
     if (!data.ok && data.description && (
       data.description.toLowerCase().includes("parse") ||
       data.description.toLowerCase().includes("entity") ||
-      data.description.toLowerCase().includes("custom_emoji") ||
+      data.description.toLowerCase().includes("emoji") ||
       data.description.toLowerCase().includes("tag")
     )) {
+      if (/<\/?tg-emoji\b/i.test(String(text))) {
+        const htmlRetry = Object.assign({}, basePayload, {
+          text: String(text).replace(/<\/?tg-emoji[^>]*>/gi, "")
+        });
+        const r1 = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(htmlRetry)
+        });
+        const d1 = await r1.json();
+        if (d1 && d1.ok) return d1;
+      }
       const plainPayload = Object.assign({}, basePayload, {
         text: String(text).replace(/<[^>]+>/g, "")
       });
