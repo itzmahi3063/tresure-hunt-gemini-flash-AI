@@ -253,12 +253,6 @@ module.exports = withVpsFallback(async (req, res) => {
       const { action, amount, walletAddress, network } = req.body || {};
 
       if (action === "withdraw") {
-        // Strict session freshness for withdrawals: reject initData older than 1 hour (3600s)
-        const freshTgUser = validateInitData(initData, botToken, 3600);
-        if (!freshTgUser) {
-          res.status(401).json({ error: "Session expired for withdrawal security. Please close and reopen the app from Telegram." });
-          return;
-        }
         const { captchaToken } = req.body || {};
         const cleanCaptchaToken = String(captchaToken || "").trim();
 
