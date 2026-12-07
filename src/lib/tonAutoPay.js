@@ -645,8 +645,56 @@ async function dispatchTonPayout(toAddress, amount, memo = "TREASURE Mine Payout
     const extCell = beginCell().store(storeMessage(extMessage)).endCell();
     const boc = extCell.toBoc();
 
-    const broadcastStartTime = Math.floor(Date.now() / 1000) - 10;
+    const broadcastStartTime = Math.floor(Date.now() / 1000) - 2;
     const expectedSeqno = currentSeqno + 1;
+    const prevLastTxHash = (lastBroadcastDoc && lastBroadcastDoc.lastTxHash) ? String(lastBroadcastDoc.lastTxHash) : "";
+
+    function txMatchesThisPayout(tx) {
+      try {
+        if (!tx || !tx.outMessages) return false;
+        const h = tx.hash().toString("hex");
+        if (prevLastTxHash && h === prevLastTxHash) return false;
+        if (tx.now < broadcastStartTime) return false;
+        const msgs = (typeof tx.outMessages.values === "function")
+          ? Array.from(tx.outMessages.values())
+          : Object.values(tx.outMessages || {});
+        for (const outMsg of msgs) {
+          if (!outMsg || !outMsg.info || outMsg.info.type !== "internal") continue;
+          const destAddr = outMsg.info.dest;
+          if (!destAddr || typeof destAddr.equals !== "function") continue;
+          if (isUsdt) {
+            if (senderJettonWallet && destAddr.equals(senderJettonWallet)) {
+              try {
+                if (outMsg.body) {
+                  const cs = outMsg.body.beginParse();
+                  if (cs.remainingBits >= 32 + 64) {
+                    const op = cs.loadUint(32);
+                    if (op === 0x0f8a7ea5) {
+                      cs.loadUint(64); // query_id
+                      const jAmt = cs.loadCoins();
+                      const jDest = cs.loadAddress();
+                      const expectedUnits = BigInt(Math.round(amtNum * 1e6));
+                      if (jDest && jDest.equals(parsedToAddress) && jAmt === expectedUnits) return true;
+                      continue;
+                    }
+                  }
+                }
+              } catch (_) {}
+              return true;
+            }
+          } else {
+            if (destAddr.equals(parsedToAddress)) {
+              const sentNano = outMsg.info.value ? outMsg.info.value.coins : null;
+              if (sentNano) {
+                const sentTon = parseFloat(fromNano(sentNano));
+                if (Math.abs(sentTon - amtNum) < 0.0005) return true;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
 
     // Broadcast on-chain transfer with multi-attempt failover and LiteServer timeout recovery
     let broadcastOk = false;
@@ -737,11 +785,11 @@ async function dispatchTonPayout(toAddress, amount, memo = "TREASURE Mine Payout
         break;
       }
 
-      // 2. Also check if recent outgoing transaction appears in ledger
+      // 2. Also check if recent matching outgoing transaction appears in ledger
       try {
-        const txs = await callWithFailover(c => c.getTransactions(activeWallet.address, { limit: 4 }));
+        const txs = await callWithFailover(c => c.getTransactions(activeWallet.address, { limit: 6 }));
         if (txs && txs.length > 0) {
-          const recentTx = txs.find(t => t.now >= broadcastStartTime && t.outMessages && t.outMessages.size > 0);
+          const recentTx = txs.find(txMatchesThisPayout);
           if (recentTx) {
             confirmedOnChain = true;
             confirmedTxHash = recentTx.hash().toString("hex");
@@ -772,18 +820,18 @@ async function dispatchTonPayout(toAddress, amount, memo = "TREASURE Mine Payout
       };
     }
 
-    // Now that transaction IS confirmed, fetch the REAL on-chain transaction hash!
+    // Now that transaction IS confirmed, fetch the REAL on-chain transaction hash matching THIS payout!
     if (!confirmedTxHash) {
-      for (let txAttempt = 0; txAttempt < 3; txAttempt++) {
+      for (let txAttempt = 0; txAttempt < 6; txAttempt++) {
         try {
-          const txs = await callWithFailover(c => c.getTransactions(activeWallet.address, { limit: 4 }));
-          if (txs && txs.length > 0) {
-            confirmedTxHash = txs[0].hash().toString("hex");
+          const txs = await callWithFailover(c => c.getTransactions(activeWallet.address, { limit: 6 }));
+          const matched = txs && txs.find(txMatchesThisPayout);
+          if (matched) {
+            confirmedTxHash = matched.hash().toString("hex");
             break;
           }
-        } catch (_) {
-          await new Promise(r => setTimeout(r, 1000));
-        }
+        } catch (_) {}
+        if (txAttempt < 5) await new Promise(r => setTimeout(r, 1200));
       }
     }
 
