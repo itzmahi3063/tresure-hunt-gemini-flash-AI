@@ -103,6 +103,46 @@ async function getTonConversionRate(db) {
 }
 
 // Default TON per USD = 1.0 (3,000 Coins = 0.09 TON)
+function getTonAddressVariants(addr) {
+  const clean = String(addr || "").trim();
+  const variants = clean ? [clean] : [];
+  let raw = "";
+  try {
+    const parsed = Address.parse(clean);
+    raw = parsed.toRawString();
+    const uq = parsed.toString({ bounceable: false, urlSafe: true });
+    const eq = parsed.toString({ bounceable: true, urlSafe: true });
+    for (const v of [raw, uq, eq]) {
+      if (v && !variants.includes(v)) variants.push(v);
+    }
+  } catch (_) {}
+  return { raw, variants };
+}
+
+async function sendWithdrawalSecurityAlert(botToken, telegramId, amountCoins, usdtVal, walletAddress, isNewBind) {
+  if (!botToken || !telegramId) return;
+  try {
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const header = isNewBind
+      ? "🔐 <b>Security Alert: New TON Wallet Linked &amp; Withdrawal Submitted</b>"
+      : "💸 <b>Withdrawal Request Submitted</b>";
+    const text =
+      `${header}\n\n` +
+      `🪙 <b>Amount:</b> ${Number(amountCoins).toLocaleString()} TREASURE Coins (${Number(usdtVal).toFixed(2)} USDT)\n` +
+      `💼 <b>Destination Wallet:</b>\n<code>${esc(walletAddress)}</code>\n\n` +
+      `⚠️ <i>If you did NOT authorize this request, contact Admin immediately before payout!</i>`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: String(telegramId), text, parse_mode: "HTML" }),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+  } catch (_) {}
+}
+
 const TON_PER_USD = 1.0;
 
 module.exports = withVpsFallback(async (req, res) => {
@@ -213,6 +253,12 @@ module.exports = withVpsFallback(async (req, res) => {
       const { action, amount, walletAddress, network } = req.body || {};
 
       if (action === "withdraw") {
+        // Strict session freshness for withdrawals: reject initData older than 1 hour (3600s)
+        const freshTgUser = validateInitData(initData, botToken, 3600);
+        if (!freshTgUser) {
+          res.status(401).json({ error: "Session expired for withdrawal security. Please close and reopen the app from Telegram." });
+          return;
+        }
         const { captchaToken } = req.body || {};
         const cleanCaptchaToken = String(captchaToken || "").trim();
 
@@ -239,6 +285,7 @@ module.exports = withVpsFallback(async (req, res) => {
         }
 
         let cleanAddress = "";
+        let isNewWalletBind = false;
 
         // Wallet Lock Logic:
         // Once a wallet address is used, it is permanently locked to the account.
@@ -255,6 +302,7 @@ module.exports = withVpsFallback(async (req, res) => {
           }
         } else {
           // First withdrawal OR 1-time unlocked by admin:
+          isNewWalletBind = true;
           cleanAddress = (walletAddress || "").trim();
           let isAddressValid = false;
           try {
@@ -268,13 +316,72 @@ module.exports = withVpsFallback(async (req, res) => {
             res.status(400).json({ error: "Invalid TON address! Please enter a valid TON wallet address (with correct checksum starting with UQ or EQ)." });
             return;
           }
+        }
 
+        // Canonical TON address normalization + 1-Wallet-Per-Account & Blacklist Enforcement
+        const { raw: walletRaw, variants: walletVariants } = getTonAddressVariants(cleanAddress);
+        const walletMatchOr = [
+          ...(walletRaw ? [{ boundWalletRaw: walletRaw }] : []),
+          { boundWalletAddress: { $in: walletVariants } }
+        ];
+        const wTxMatchOr = [
+          ...(walletRaw ? [{ walletRaw: walletRaw }] : []),
+          { walletAddress: { $in: walletVariants } }
+        ];
+
+        // Block if this wallet belongs to any banned user or fraud-rejected withdrawal
+        const bannedWalletOwner = await usersCol.findOne(
+          { isBanned: true, $or: walletMatchOr },
+          { projection: { _id: 1 } }
+        );
+        const fraudRejectedTx = await withdrawalsCol.findOne(
+          { status: "REJECTED", isSuspicious: true, $or: wTxMatchOr },
+          { projection: { _id: 1 } }
+        );
+        if (bannedWalletOwner || fraudRejectedTx) {
+          res.status(403).json({
+            error: "🚫 Security Block: This TON wallet address is blacklisted due to previous suspicious or banned activity."
+          });
+          return;
+        }
+
+        // Enforce 1 TON Wallet = 1 Telegram Account (prevents multi-account & hijack drains to shared wallet)
+        const otherIdExclusion = { $nin: [telegramId, Number(telegramId)].filter(Boolean) };
+        const otherWalletUser = await usersCol.findOne(
+          { telegramId: otherIdExclusion, $or: walletMatchOr },
+          { projection: { _id: 1, telegramId: 1 } }
+        );
+        const otherWalletTx = !otherWalletUser ? await withdrawalsCol.findOne(
+          { telegramId: otherIdExclusion, status: { $in: ["APPROVED", "PENDING", "PROCESSING"] }, $or: wTxMatchOr },
+          { projection: { _id: 1, telegramId: 1 } }
+        ) : null;
+
+        if (otherWalletUser || otherWalletTx) {
+          await usersCol.updateOne(
+            { _id: user._id },
+            {
+              $set: {
+                isSuspicious: true,
+                securityFlag: "RED_FLAG_SHARED_WALLET_HIJACK",
+                suspiciousReason: `Attempted withdrawal to a TON wallet already linked to another account (${cleanAddress})`,
+                lastSuspiciousAt: now
+              }
+            }
+          ).catch(() => {});
+          res.status(400).json({
+            error: "🚫 Security Block: This TON wallet address is already linked to another account. One wallet can only be used on one account."
+          });
+          return;
+        }
+
+        if (isNewWalletBind) {
           // Atomically bind new address and re-lock wallet for THIS user ONLY
           await usersCol.updateOne(
             { _id: user._id },
             {
               $set: {
                 boundWalletAddress: cleanAddress,
+                ...(walletRaw ? { boundWalletRaw: walletRaw } : {}),
                 walletBoundAt: now,
                 walletUnlockedOnce: false
               },
@@ -284,7 +391,10 @@ module.exports = withVpsFallback(async (req, res) => {
             }
           );
           user.boundWalletAddress = cleanAddress;
+          if (walletRaw) user.boundWalletRaw = walletRaw;
           user.walletUnlockedOnce = false;
+        } else if (walletRaw && !user.boundWalletRaw) {
+          usersCol.updateOne({ _id: user._id }, { $set: { boundWalletRaw: walletRaw } }).catch(() => {});
         }
 
         // Atomically verify balance and deduct Coins in a single atomic operation
@@ -389,6 +499,7 @@ module.exports = withVpsFallback(async (req, res) => {
           usdtAmount: usdtVal,
           tonAmount: tonVal,
           walletAddress: cleanAddress,
+          ...(walletRaw ? { walletRaw } : {}),
           network: "TON",
           status: "PENDING",
           txHash: "",
@@ -398,6 +509,9 @@ module.exports = withVpsFallback(async (req, res) => {
         };
 
         const insertRes = await withdrawalsCol.insertOne(txDoc);
+
+        // Instant Telegram security alert to the account owner (non-blocking)
+        sendWithdrawalSecurityAlert(botToken, telegramId, numAmount, usdtVal, cleanAddress, isNewWalletBind).catch(() => {});
 
         // Auto-purge any excess withdrawal history older than the 5 latest for this user
         await purgeExcessUserWithdrawals(withdrawalsCol, telegramId);
