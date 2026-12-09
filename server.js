@@ -411,6 +411,19 @@ try {
       await purgeExpiredCompletedTasks(db.collection("tasks")).catch(() => {});
       await purgeAllExcessWithdrawals(db.collection("withdrawals")).catch(() => {});
 
+      // 3a. SAFE long-term storage maintenance (ghost-only user TTL stamping, dead task-key pruning,
+      //     old broadcast jobs). Tiny batches, runs at most once every TTL_MAINTENANCE_EVERY_MIN minutes.
+      try {
+        const everyMs = Math.max(5, Number(process.env.TTL_MAINTENANCE_EVERY_MIN) || 30) * 60 * 1000;
+        if (!global._lastTtlMaintenanceAt || Date.now() - global._lastTtlMaintenanceAt >= everyMs) {
+          global._lastTtlMaintenanceAt = Date.now();
+          const ttlStats = await require("./lib/ttlManager").runSafeTtlMaintenance(db).catch(() => null);
+          if (ttlStats && (ttlStats.stamped || ttlStats.unstamped || ttlStats.deadTaskKeys || ttlStats.jobsDeleted)) {
+            console.log("[TTL Maintenance]", JSON.stringify(ttlStats));
+          }
+        }
+      } catch (_) {}
+
       // 3b. Periodic Tgrass Special Task Hold check + Available Task Bot Broadcasts
       try {
         const { runPeriodicTgrassHoldCheck, processSpecialTaskBroadcasts } = require("./lib/tgrassHold");
