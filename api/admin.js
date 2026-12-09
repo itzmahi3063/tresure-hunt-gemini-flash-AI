@@ -864,7 +864,7 @@ const paidAgg = await withdrawalsCol.aggregate([
           let purgeRemainingHours = null;
           if (isCompleted && t.completedAt) {
             const passedMs = Date.now() - (typeof t.completedAt === "number" ? t.completedAt : new Date(t.completedAt).getTime());
-            const leftMs = Math.max(0, (24 * 60 * 60 * 1000) - passedMs);
+            const leftMs = Math.max(0, require("../lib/constants").getTaskPurgeWindowMs(t) - passedMs);
             purgeRemainingHours = Math.max(1, Math.ceil(leftMs / (60 * 60 * 1000)));
           }
 
@@ -984,8 +984,7 @@ const paidAgg = await withdrawalsCol.aggregate([
           ["users.recruitsCount", () => safeIndex("users", { recruitsCount: -1 })],
           ["users.referredBy", () => safeIndex("users", { referredBy: 1 })],
           ["users.isBanned", () => safeIndex("users", { isBanned: 1 })],
-          ["users.lastActiveAt (TTL 90d dead-account cleanup)", () => safeIndex("users", { lastActiveAt: 1 }, { expireAfterSeconds: USER_INACTIVITY_TTL_SECONDS, name: "ttl_users_inactivity_90d" })],
-          ["users.bannedAtDate (partial TTL 60d, isBanned:true only)", () => safeIndex("users", { bannedAtDate: 1 }, { expireAfterSeconds: USER_BANNED_TTL_SECONDS, partialFilterExpression: { isBanned: true }, name: "ttl_users_banned_60d" })],
+          ["users safe TTL (ghost-only, legacy balance-deleting TTLs dropped)", async () => { const r = await require("../lib/ttlManager").ensureSafeTtlIndexes(db, { force: true }); return { index: "users.ttlExpireAt (guarded)", ok: !!(r && r.ok), note: (r && r.report || []).join(" | ") }; }],
           ["withdrawals.telegramId+status", () => safeIndex("withdrawals", { telegramId: 1, status: 1 })],
           ["withdrawals.telegramId+createdAt", () => safeIndex("withdrawals", { telegramId: 1, createdAt: -1 })],
           ["withdrawals.status+createdAt", () => safeIndex("withdrawals", { status: 1, createdAt: -1 })],
@@ -997,7 +996,6 @@ const paidAgg = await withdrawalsCol.aggregate([
           ["captcha_tokens.createdAtDate (TTL 10m)", () => safeIndex("captcha_tokens", { createdAtDate: 1 }, { expireAfterSeconds: CAPTCHA_TTL_SECONDS, name: "ttl_captcha_tokens_10m" })],
           ["captcha_challenges.createdAtDate (TTL 10m)", () => safeIndex("captcha_challenges", { createdAtDate: 1 }, { expireAfterSeconds: CAPTCHA_TTL_SECONDS, name: "ttl_captcha_challenges_10m" })],
           ["user_verification_codes.createdAtDate (TTL 1h)", () => safeIndex("user_verification_codes", { createdAtDate: 1 }, { expireAfterSeconds: VERIFICATION_CODES_TTL_SECONDS, name: "ttl_verification_codes_1h" })],
-          ["broadcast_deliveries.createdAt (TTL 30d)", () => safeIndex("broadcast_deliveries", { createdAt: 1 }, { expireAfterSeconds: BROADCAST_DELIVERIES_TTL_SECONDS, name: "ttl_broadcast_30d" })],
           ["adminState.updatedAt (TTL 1h)", () => safeIndex("adminState", { updatedAt: 1 }, { expireAfterSeconds: ADMIN_STATE_TTL_SECONDS, name: "ttl_admin_state_1h" })],
           ["tasks.status+createdAt", () => safeIndex("tasks", { status: 1, createdAt: -1 })],
           ["tasks.purgeAt (TTL 24h on 100% completion)", () => safeIndex("tasks", { purgeAt: 1 }, { expireAfterSeconds: 0, sparse: true, name: "ttl_tasks_purge_24h" })]
