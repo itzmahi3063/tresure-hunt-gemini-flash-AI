@@ -2,7 +2,7 @@ const { withVpsFallback } = require("../lib/vpsBridge");
 const { getDb } = require("../lib/mongodb");
 const { validateInitData } = require("../lib/telegramAuth");
 const { findOrCreateUser, purgeExpiredCompletedTasks, purgeAllExcessWithdrawals } = require("../lib/userHelper");
-const { TASK_COMPLETION_PURGE_MS } = require("../lib/constants");
+const { TASK_COMPLETION_PURGE_MS, getTaskPurgeWindowMs } = require("../lib/constants");
 const { getAdminDepositAddress, checkTonDeposit, notifyUserTaskActivated } = require("../lib/tonDeposit");
 const { processMiningReminders } = require("../lib/miningReminder");
 const { ObjectId } = require("mongodb");
@@ -471,7 +471,7 @@ module.exports = withVpsFallback(async (req, res) => {
           let purgeRemainingHours = null;
           if (isCompleted && t.completedAt) {
             const passedMs = Date.now() - (typeof t.completedAt === "number" ? t.completedAt : new Date(t.completedAt).getTime());
-            const leftMs = Math.max(0, (24 * 60 * 60 * 1000) - passedMs);
+            const leftMs = Math.max(0, getTaskPurgeWindowMs(t) - passedMs);
             purgeRemainingHours = Math.max(1, Math.ceil(leftMs / (60 * 60 * 1000)));
           }
           return {
@@ -858,7 +858,7 @@ module.exports = withVpsFallback(async (req, res) => {
               const freshDone = (freshTask.completedBy || []).length;
               if (freshDone >= freshTask.targetCount) {
                 const nowTime = Date.now();
-                const purgeDate = new Date(nowTime + (TASK_COMPLETION_PURGE_MS || 24 * 60 * 60 * 1000));
+                const purgeDate = new Date(nowTime + (getTaskPurgeWindowMs(freshTask) || TASK_COMPLETION_PURGE_MS || 24 * 60 * 60 * 1000));
                 await tasksCol.updateOne(
                   taskQuery,
                   {
