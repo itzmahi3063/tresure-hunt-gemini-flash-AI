@@ -678,6 +678,65 @@ async function handleAdminBanWithdrawalUser(db, botToken, wid) {
   return { ok: true, message: `User ${tid} has been permanently banned.` };
 }
 
+// ----------------------------------------------------
+// Bot Mailing: pending review / refunds (admin, inside Telegram)
+// ----------------------------------------------------
+async function renderBotMailingPage(db, botToken, chatId, messageId, mode, page, baseUrl, banner) {
+  const bm = require("../lib/botMailing");
+  const { pending, refunds } = await bm.listAdmin(db);
+  const adminUrl = `${baseUrl}/admin.html?v=${Date.now()}`;
+  const list = mode === "refund" ? refunds : pending;
+  const prefix = mode === "refund" ? "adm_bmr_page_" : "adm_bm_page_";
+  const other = mode === "refund"
+    ? { text: `📝 Pending Review (${pending.length})`, callback_data: "adm_bm_page_0" }
+    : { text: `💸 Refunds due (${refunds.length})`, callback_data: "adm_bmr_page_0" };
+  const head = banner ? `${banner}\n\n` : "";
+  let text;
+  let keyboard = [];
+
+  if (list.length === 0) {
+    text = head + (mode === "refund"
+      ? `💸 <b>Bot Mailing Refunds</b>\n\n✅ <i>No refunds are waiting.</i>`
+      : `📝 <b>Pending Review</b>\n\n✅ <i>No paid mailings are waiting for review.</i>`);
+  } else {
+    const idx = Math.min(Math.max(parseInt(page, 10) || 0, 0), list.length - 1);
+    const m = list[idx];
+    if (mode === "refund") {
+      text = head +
+        `💸 <b>REFUND DUE</b>  (${idx + 1}/${list.length})\n\n` +
+        `👤 <b>User ID:</b> <code>${escapeHtml(m.creatorId)}</code>\n` +
+        `📌 <b>Title:</b> ${escapeHtml(m.title)}\n` +
+        `💎 <b>Refund amount:</b> <b>${m.refundAmount} TON</b>\n` +
+        `💼 <b>Send to (wallet that paid):</b>\n<code>${escapeHtml(m.refundAddress || "unknown - check Tx below")}</code>\n` +
+        `🔖 <b>Memo of payment:</b> <code>${escapeHtml(m.memo)}</code>\n` +
+        `🔗 <b>Tx:</b> <code>${escapeHtml(m.txHash || "-")}</code>\n` +
+        `📝 <b>Decline reason:</b> ${escapeHtml(m.declinedReason || "-")}`;
+      if (m.refundLinks) keyboard.push([{ text: "💎 Refund in Tonkeeper", url: m.refundLinks.tonkeeper }]);
+      keyboard.push([{ text: "✅ Mark refunded", callback_data: "adm_bmr_done_" + m.id }]);
+    } else {
+      text = head + bm.reviewCardHtml(m, `📝 <b>PENDING REVIEW</b>  (${idx + 1}/${list.length})`);
+      keyboard.push(bm.reviewKeyboard(m).inline_keyboard[0]);
+    }
+    const nav = [];
+    if (idx > 0) nav.push({ text: "⬅️ Prev", callback_data: `${prefix}${idx - 1}` });
+    nav.push({ text: `📄 ${idx + 1}/${list.length}`, callback_data: `${prefix}${idx}` });
+    if (idx < list.length - 1) nav.push({ text: "Next ➡️", callback_data: `${prefix}${idx + 1}` });
+    keyboard.push(nav);
+  }
+  keyboard.push([{ text: "🔄 Refresh", callback_data: `${prefix}0` }, other]);
+  keyboard.push([
+    { text: "🔙 Back to Admin", callback_data: "adm_back_menu" },
+    { text: "🛡️ Open Admin Panel", web_app: { url: adminUrl } }
+  ]);
+
+  if (text.length > 4000) text = text.slice(0, 3990) + "…";
+  if (messageId) {
+    await editTelegramMsg(botToken, chatId, messageId, text, { reply_markup: { inline_keyboard: keyboard } });
+  } else {
+    await sendTelegramMsg(botToken, chatId, text, { reply_markup: { inline_keyboard: keyboard } });
+  }
+}
+
 async function renderWithdrawalsPage(db, botToken, chatId, messageId, page = 0, baseUrl, bannerText = "", suspiciousOnly = false) {
   const withdrawalsCol = db.collection("withdrawals");
   const usersCol = db.collection("users");
@@ -1326,6 +1385,42 @@ const handler = withVpsFallback(async (req, res) => {
       }
 
       // ----------------------------------------------------
+      // Admin: Bot Mailing review (approve / decline / refunds)
+      // ----------------------------------------------------
+      if (cbData.startsWith("adm_bm_") || cbData.startsWith("adm_bmr_")) {
+        const adminIds = await getAdminTelegramIds(db);
+        if (!adminIds.has(cbSenderId)) {
+          await answerCallbackQuery(botToken, cb.id, "Unauthorized: Admin only", true);
+          res.status(200).json({ ok: true });
+          return;
+        }
+        const bm = require("../lib/botMailing");
+        const msgId = cb.message?.message_id;
+        if (cbData.startsWith("adm_bm_page_") || cbData.startsWith("adm_bmr_page_")) {
+          const refundMode = cbData.startsWith("adm_bmr_page_");
+          const pageNum = parseInt(cbData.replace(refundMode ? "adm_bmr_page_" : "adm_bm_page_", ""), 10) || 0;
+          await answerCallbackQuery(botToken, cb.id);
+          await renderBotMailingPage(db, botToken, cbChatId, msgId, refundMode ? "refund" : "review", pageNum, baseUrl);
+        } else if (cbData.startsWith("adm_bm_ok_")) {
+          const r = await bm.approveMailing(db, botToken, cbData.replace("adm_bm_ok_", ""), cbSenderId);
+          await answerCallbackQuery(botToken, cb.id, r.message, !r.ok);
+          await renderBotMailingPage(db, botToken, cbChatId, msgId, "review", 0, baseUrl, r.ok ? `✅ <b>Approved - broadcast started!</b>` : `⚠️ ${escapeHtml(r.message)}`);
+        } else if (cbData.startsWith("adm_bm_no_")) {
+          const r = await bm.declineMailing(db, botToken, cbData.replace("adm_bm_no_", ""), cbSenderId, "Not approved by admin");
+          await answerCallbackQuery(botToken, cb.id, r.message, !r.ok);
+          await renderBotMailingPage(db, botToken, cbChatId, msgId, r.ok ? "refund" : "review", 0, baseUrl, r.ok ? `❌ <b>Declined.</b> Refund is now listed below - send it to the wallet that paid, then press "Mark refunded".` : `⚠️ ${escapeHtml(r.message)}`);
+        } else if (cbData.startsWith("adm_bmr_done_")) {
+          const r = await bm.markRefunded(db, cbData.replace("adm_bmr_done_", ""), "");
+          await answerCallbackQuery(botToken, cb.id, r.message, !r.ok);
+          await renderBotMailingPage(db, botToken, cbChatId, msgId, "refund", 0, baseUrl, r.ok ? `✅ <b>Marked as refunded.</b>` : `⚠️ ${escapeHtml(r.message)}`);
+        } else {
+          await answerCallbackQuery(botToken, cb.id);
+        }
+        res.status(200).json({ ok: true });
+        return;
+      }
+
+      // ----------------------------------------------------
       // Admin: Withdrawals Management via Telegram
       // ----------------------------------------------------
       if (cbData.startsWith("adm_wd_page_")) {
@@ -1635,6 +1730,9 @@ const handler = withVpsFallback(async (req, res) => {
           ],
           [
             { text: "📢 Broadcast Message", callback_data: "adm_broadcast_prompt" }
+          ],
+          [
+            { text: "📝 Pending Review", callback_data: "adm_bm_page_0" }
           ]
         ];
 
@@ -1963,6 +2061,12 @@ const handler = withVpsFallback(async (req, res) => {
               {
                 text: "📢 Broadcast Message",
                 callback_data: "adm_broadcast_prompt"
+              }
+            ],
+            [
+              {
+                text: "📝 Pending Review",
+                callback_data: "adm_bm_page_0"
               }
             ]
           ]
