@@ -1021,6 +1021,12 @@ const paidAgg = await withdrawalsCol.aggregate([
         return;
       }
 
+      if (String(action).indexOf("mailing_") === 0) {
+        const mr = await require("../lib/botMailing").adminAction(db, botToken, action, req.query || {});
+        res.status(mr.status).json(mr.json);
+        return;
+      }
+
       res.status(400).json({ error: "Unknown GET action" });
       return;
     }
@@ -1034,6 +1040,12 @@ const paidAgg = await withdrawalsCol.aggregate([
       if (String(action || "").indexOf("giveaway_") === 0) {
         const gr = await require("../lib/giveaway").adminAction(db, botToken, action, req.body || {});
         res.status(gr.status).json(gr.json);
+        return;
+      }
+
+      if (String(action || "").indexOf("mailing_") === 0) {
+        const mr = await require("../lib/botMailing").adminAction(db, botToken, action, req.body || {});
+        res.status(mr.status).json(mr.json);
         return;
       }
 
