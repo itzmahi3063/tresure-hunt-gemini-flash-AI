@@ -254,6 +254,9 @@ module.exports = withVpsFallback(async (req, res) => {
       const tasksCol = db.collection("tasks");
       triggerBackgroundTasksPurge(tasksCol);
 
+      // 2b. Bot Mailing: verify pending payments + deliver paid mailings (does nothing when there are none)
+      try { await require("../lib/botMailing").processMailingQueue(db, botToken, 5000); } catch (_) {}
+
       // 3. Auto-purge any excess withdrawal history older than the 5 latest per user
       const withdrawalsCol = db.collection("withdrawals");
       await purgeAllExcessWithdrawals(withdrawalsCol);
@@ -338,6 +341,15 @@ module.exports = withVpsFallback(async (req, res) => {
     if (user && user.isBanned) {
       res.status(403).json({ error: "Your account has been suspended" });
       return;
+    }
+
+    // BOT MAILING (paid ad broadcast to the bot's own users) - self-contained, see lib/botMailing.js
+    {
+      const _mailAct = (req.body && req.body.action) || (req.query && req.query.action);
+      if (typeof _mailAct === "string" && _mailAct.indexOf("mailing_") === 0) {
+        const _handled = await require("../lib/botMailing").handleMailingRequest({ req, res, db, tgUser, telegramId, botToken, user });
+        if (_handled) return;
+      }
     }
 
     // GET: list tasks or user's task history
