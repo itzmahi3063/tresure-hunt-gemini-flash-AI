@@ -468,6 +468,20 @@ try {
     }
   };
 
+  // Bot Mailing: paid ad mailings are delivered by a dedicated fast loop (every 20s, ~12s budget).
+  // It does nothing when there is no pending/paid mailing. Never touches the normal broadcast system.
+  try {
+    const { processMailingQueue } = require("./lib/botMailing");
+    setInterval(async () => {
+      try {
+        const bt = process.env.TELEGRAM_BOT_TOKEN;
+        if (!bt) return;
+        const db = await getDb();
+        if (db) await processMailingQueue(db, bt, 12000);
+      } catch (_) {}
+    }, 20 * 1000);
+  } catch (_) {}
+
   // Run initial worker after 10s, then repeat every 5 minutes 24/7
   setTimeout(runVpsBackgroundTasks, 10000);
   setInterval(runVpsBackgroundTasks, 5 * 60 * 1000);
