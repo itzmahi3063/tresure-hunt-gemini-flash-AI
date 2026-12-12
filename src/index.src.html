@@ -9972,7 +9972,7 @@
         initAdMissions(true);
         loadTasks();
         if (typeof tryShowAdexiumOnEarn === "function") {
-          setTimeout(tryShowAdexiumOnEarn, 1200);
+          setTimeout(tryShowAdexiumOnEarn, 30000);
         }
         var watchCard = document.querySelector("#tab-earn .watch-card") || document.querySelector("#tab-earn");
         if (watchCard && watchCard.scrollIntoView) {
@@ -12949,9 +12949,29 @@
     var _widget = null;
     var _isRequesting = false;
     var _lastAttemptAt = 0;
+    var _lastClosedAt = 0;
     var _displayedAdAt = 0;
     var _nextTimer = null;
     var _bonusTimer = null;
+
+    function getLastTsKey() {
+      var uid = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.id) || "me";
+      return "adexium_last_ts_" + uid;
+    }
+
+    function getLastCooldownTs() {
+      var stored = 0;
+      try { stored = Number(localStorage.getItem(getLastTsKey())) || 0; } catch (e) {}
+      var logs = getRecent24hLogs();
+      var lastLog = logs.length ? logs[logs.length - 1] : 0;
+      return Math.max(_lastAttemptAt, _lastClosedAt, _displayedAdAt, stored, lastLog);
+    }
+
+    function markCooldownTs(ts) {
+      var t = ts || Date.now();
+      _lastClosedAt = t;
+      try { localStorage.setItem(getLastTsKey(), String(t)); } catch (e) {}
+    }
 
     function getLogKey() {
       var uid = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.id) || "me";
@@ -13076,6 +13096,7 @@
         });
         _widget.on("adClosed", function() {
           _isRequesting = false;
+          markCooldownTs(Date.now());
           if (window.AdBarrier && window.AdBarrier.activeAd === "adexium_earn") {
             window.AdBarrier.release("adexium_earn");
           }
@@ -13087,6 +13108,7 @@
         _widget.on("noAdFound", function() {
           _isRequesting = false;
           _displayedAdAt = 0;
+          markCooldownTs(Date.now());
           scheduleNextAdexium(ADEXIUM_MIN_GAP_MS);
         });
         return _widget;
@@ -13104,8 +13126,10 @@
         if (stPage && stPage.classList.contains("open")) return;
         if (getRecent24hLogs().length >= ADEXIUM_MAX_24H) return;
         if (_isRequesting) return;
-        if (Date.now() - _lastAttemptAt < ADEXIUM_MIN_GAP_MS) {
-          scheduleNextAdexium(ADEXIUM_MIN_GAP_MS - (Date.now() - _lastAttemptAt) + 500);
+        var lastTs = getLastCooldownTs();
+        var elapsed = Date.now() - lastTs;
+        if (elapsed < ADEXIUM_MIN_GAP_MS) {
+          scheduleNextAdexium((ADEXIUM_MIN_GAP_MS - elapsed) + 500);
           return;
         }
         if (!window.AdBarrier || !window.AdBarrier.canStartNewAd()) {
@@ -13812,7 +13836,7 @@
         return;
       }
 
-      var isReward = (watched < 3);
+      var isReward = (watched === 0);
       var adNetName = isReward ? "Adsgram Reward" : "Adsgram Interstitial";
 
       sheetStartAdBtn.disabled = true;
