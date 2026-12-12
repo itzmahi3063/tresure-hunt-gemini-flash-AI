@@ -196,8 +196,6 @@ function buildSpecialTasks(telegramId, offers, opts = {}) {
   }
   return tasks;
 }
-  return tasks;
-}
 // ---------------- /SPECIAL TASK ----------------
 
 let _cachedBotUsername = null;
