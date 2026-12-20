@@ -4,6 +4,14 @@ const { validateInitData } = require("../lib/telegramAuth");
 const { findOrCreateUser, findUserById, purgeExpiredBannedUsers } = require("../lib/userHelper");
 const https = require("https");
 
+(function warnTurnstileConfig() {
+  const hasSite = Boolean((process.env.TURNSTILE_SITE_KEY || "").trim());
+  const hasSecret = Boolean((process.env.TURNSTILE_SECRET_KEY || "").trim());
+  if (hasSite !== hasSecret) {
+    console.warn("[Turnstile] Only one of TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY is set. The human-check gate stays OFF until both exist in THIS server's env.");
+  }
+})();
+
 function getTurnstileClientIp(req) {
   const xff = req && req.headers && (req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.headers["x-real-ip"]);
   if (xff) return String(xff).split(",")[0].trim();
@@ -464,6 +472,7 @@ module.exports = withVpsFallback(async (req, res) => {
         }
         const cfCheck = await verifyCloudflareTurnstile(cfToken, getTurnstileClientIp(req));
         if (!cfCheck.success) {
+          console.warn("[Turnstile] siteverify failed:", JSON.stringify(cfCheck.errorCodes || []));
           res.status(400).json({ ok: false, error: "Cloudflare verification failed. Please try again." });
           return;
         }
