@@ -3,10 +3,12 @@ const { getDb } = require("../lib/mongodb");
 const { validateInitData } = require("../lib/telegramAuth");
 const { findOrCreateUser, findUserById, purgeExpiredBannedUsers } = require("../lib/userHelper");
 const https = require("https");
+const { getTurnstileKeys, isTurnstileEnabled, markVerified } = require("../lib/turnstileGuard");
 
 (function warnTurnstileConfig() {
-  const hasSite = Boolean((process.env.TURNSTILE_SITE_KEY || "").trim());
-  const hasSecret = Boolean((process.env.TURNSTILE_SECRET_KEY || "").trim());
+  const _k = getTurnstileKeys();
+  const hasSite = Boolean(_k.siteKey);
+  const hasSecret = Boolean(_k.secret);
   if (hasSite !== hasSecret) {
     console.warn("[Turnstile] Only one of TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY is set. The human-check gate stays OFF until both exist in THIS server's env.");
   }
@@ -19,7 +21,7 @@ function getTurnstileClientIp(req) {
 }
 
 function verifyCloudflareTurnstile(token, remoteIp) {
-  const secret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
+  const secret = getTurnstileKeys().secret;
   if (!secret || !token) return Promise.resolve({ success: false });
   return new Promise((resolve) => {
     const params = new URLSearchParams({ secret, response: String(token) });
@@ -480,6 +482,7 @@ module.exports = withVpsFallback(async (req, res) => {
           { _id: user._id },
           { $set: { turnstileVerified: true, turnstileVerifiedAt: Date.now() } }
         );
+        markVerified(user.telegramId);
         res.status(200).json({ ok: true, turnstileVerified: true });
         return;
       }
@@ -649,13 +652,12 @@ module.exports = withVpsFallback(async (req, res) => {
       isIdentityVerified: true,
       identityVerifiedAt: user.identityVerifiedAt || 0,
       turnstileVerified: user.turnstileVerified === true,
-      turnstileSiteKey: ((process.env.TURNSTILE_SITE_KEY || "").trim() && (process.env.TURNSTILE_SECRET_KEY || "").trim())
-        ? (process.env.TURNSTILE_SITE_KEY || "").trim()
-        : "",
+      turnstileSiteKey: isTurnstileEnabled() ? getTurnstileKeys().siteKey : "",
       referralRewarded: user.referralRewarded === true,
       penaltyNotice: user.penaltyNotice || null,
       deviceViolationsCount: Number(user.deviceViolationsCount || 0),
-      actionTokens: {
+      // Unverified players get no action tokens while the human-check gate is enforced.
+      actionTokens: (isTurnstileEnabled() && user.turnstileVerified !== true) ? {} : {
         mine: createActionToken(telegramId, "mine"),
         spin_watch_ad: createActionToken(telegramId, "spin_watch_ad"),
         complete_task: createActionToken(telegramId, "complete_task"),
