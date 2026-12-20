@@ -150,6 +150,7 @@ app.get("/api/health", (req, res) => {
     uptimeSeconds: Math.floor(process.uptime()),
     memoryUsageMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
     activeRateTrackedIps: ipRateMap.size,
+    turnstileConfigured: Boolean((process.env.TURNSTILE_SITE_KEY || "").trim() && (process.env.TURNSTILE_SECRET_KEY || "").trim()),
     timestamp: new Date().toISOString()
   });
 });
