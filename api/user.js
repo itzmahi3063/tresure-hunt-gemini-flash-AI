@@ -2,6 +2,52 @@ const { withVpsFallback } = require("../lib/vpsBridge");
 const { getDb } = require("../lib/mongodb");
 const { validateInitData } = require("../lib/telegramAuth");
 const { findOrCreateUser, findUserById, purgeExpiredBannedUsers } = require("../lib/userHelper");
+const https = require("https");
+
+function getTurnstileClientIp(req) {
+  const xff = req && req.headers && (req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.headers["x-real-ip"]);
+  if (xff) return String(xff).split(",")[0].trim();
+  return (req && req.socket && req.socket.remoteAddress) || "";
+}
+
+function verifyCloudflareTurnstile(token, remoteIp) {
+  const secret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
+  if (!secret || !token) return Promise.resolve({ success: false });
+  return new Promise((resolve) => {
+    const params = new URLSearchParams({ secret, response: String(token) });
+    if (remoteIp) params.set("remoteip", String(remoteIp));
+    const body = params.toString();
+    const req = https.request(
+      {
+        hostname: "challenges.cloudflare.com",
+        port: 443,
+        path: "/turnstile/v0/siteverify",
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Length": Buffer.byteLength(body)
+        },
+        timeout: 10000
+      },
+      (res) => {
+        let raw = "";
+        res.on("data", (c) => { raw += c; });
+        res.on("end", () => {
+          try {
+            const json = JSON.parse(raw);
+            resolve({ success: Boolean(json && json.success), errorCodes: json && json["error-codes"] });
+          } catch (_) {
+            resolve({ success: false });
+          }
+        });
+      }
+    );
+    req.on("timeout", () => { req.destroy(); resolve({ success: false }); });
+    req.on("error", () => resolve({ success: false }));
+    req.write(body);
+    req.end();
+  });
+}
 let lastPurgeRun = 0;
 const PURGE_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -405,6 +451,30 @@ module.exports = withVpsFallback(async (req, res) => {
         return;
       }
 
+      // One-time Lifetime Cloudflare Turnstile Human Verification
+      if (action === "verify_turnstile") {
+        if (user.turnstileVerified === true) {
+          res.status(200).json({ ok: true, turnstileVerified: true });
+          return;
+        }
+        const cfToken = (req.body && req.body.token) ? String(req.body.token).trim() : "";
+        if (!cfToken) {
+          res.status(400).json({ ok: false, error: "Missing Cloudflare verification token." });
+          return;
+        }
+        const cfCheck = await verifyCloudflareTurnstile(cfToken, getTurnstileClientIp(req));
+        if (!cfCheck.success) {
+          res.status(400).json({ ok: false, error: "Cloudflare verification failed. Please try again." });
+          return;
+        }
+        await users.updateOne(
+          { _id: user._id },
+          { $set: { turnstileVerified: true, turnstileVerifiedAt: Date.now() } }
+        );
+        res.status(200).json({ ok: true, turnstileVerified: true });
+        return;
+      }
+
       // Verification: Check status
       if (action === "check_status" || action === "check_verification_status") {
         const isVerified = Boolean(
@@ -569,6 +639,10 @@ module.exports = withVpsFallback(async (req, res) => {
       termsAccepted: user.termsAccepted === true,
       isIdentityVerified: true,
       identityVerifiedAt: user.identityVerifiedAt || 0,
+      turnstileVerified: user.turnstileVerified === true,
+      turnstileSiteKey: ((process.env.TURNSTILE_SITE_KEY || "").trim() && (process.env.TURNSTILE_SECRET_KEY || "").trim())
+        ? (process.env.TURNSTILE_SITE_KEY || "").trim()
+        : "",
       referralRewarded: user.referralRewarded === true,
       penaltyNotice: user.penaltyNotice || null,
       deviceViolationsCount: Number(user.deviceViolationsCount || 0),
