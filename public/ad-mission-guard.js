@@ -20,10 +20,74 @@
   var tickTimer = null;
   var lastFetchAt = 0;
   var observerBusy = false;
+  var pickedLang = "";
+  var goAt = 0;
+  // order: wait, verifying, limit, failed, network, success, not confirmed
+  var MSG = {
+    en: ["⚠️ Stay on the ad for at least 10 seconds!", "⏳ Verifying. Complete the task and try again.", "⚠️ Today's ad mission limit is reached.", "⚠️ Could not verify. Please complete the task.", "⚠️ Network problem. Please try again.", "🎉 Mission complete! +{n} Coins", "⚠️ Ad not confirmed yet. Please try again."],
+    bn: ["⚠️ অন্তত ১০ সেকেন্ড বিজ্ঞাপনে থাকুন!", "⏳ যাচাই হচ্ছে। টাস্ক শেষ করে আবার চেষ্টা করুন।", "⚠️ আজকের বিজ্ঞাপন মিশনের সীমা শেষ।", "⚠️ যাচাই করা যায়নি। টাস্কটি সম্পূর্ণ করুন।", "⚠️ নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।", "🎉 মিশন সম্পন্ন! +{n} কয়েন", "⚠️ বিজ্ঞাপন এখনো নিশ্চিত হয়নি। আবার চেষ্টা করুন।"],
+    hi: ["⚠️ कम से कम 10 सेकंड विज्ञापन पर रुकें!", "⏳ जाँच हो रही है। टास्क पूरा करके फिर कोशिश करें।", "⚠️ आज की विज्ञापन मिशन सीमा पूरी हो गई।", "⚠️ पुष्टि नहीं हो सकी। टास्क पूरा करें।", "⚠️ नेटवर्क समस्या। फिर कोशिश करें।", "🎉 मिशन पूरा! +{n} कॉइन", "⚠️ विज्ञापन की पुष्टि अभी नहीं हुई। फिर कोशिश करें।"],
+    ru: ["⚠️ Побудьте в рекламе не менее 10 секунд!", "⏳ Проверка. Выполните задание и повторите.", "⚠️ Лимит рекламных миссий на сегодня исчерпан.", "⚠️ Не удалось проверить. Выполните задание.", "⚠️ Ошибка сети. Повторите попытку.", "🎉 Миссия выполнена! +{n} монет", "⚠️ Реклама ещё не подтверждена. Повторите."],
+    ar: ["⚠️ ابقَ في الإعلان 10 ثوانٍ على الأقل!", "⏳ جارٍ التحقق. أكمل المهمة وحاول مجددًا.", "⚠️ انتهى حد مهام الإعلانات اليوم.", "⚠️ تعذر التحقق. أكمل المهمة.", "⚠️ مشكلة في الشبكة. حاول مجددًا.", "🎉 اكتملت المهمة! +{n} عملة", "⚠️ لم يتم تأكيد الإعلان بعد. حاول مجددًا."]
+  };
+  var MATCH = [/explore the ad for at least 10 seconds/, /verification in progress/, /ad mission limit reached/, /Could not verify mission/, /Network issue claiming mission/, /Mission complete! \+(\d+)/, /not yet confirmed by Adsgram/];
+
+  function msg(i, n) { return (MSG[lang()] || MSG.en)[i].replace("{n}", n || ""); }
+
+  function fixToast() {
+    var el = document.getElementById("toast");
+    if (!el || !window.MutationObserver) return;
+    new MutationObserver(function () {
+      for (var i = 0; i < MATCH.length; i++) {
+        var m = el.textContent.match(MATCH[i]);
+        if (!m) continue;
+        var out = msg(i, m[1]);
+        if (el.textContent !== out) el.textContent = out;
+        return;
+      }
+    }).observe(el, { childList: true });
+  }
+
+  // Replace the widget with a fresh copy so it does not stay on "DONE" without a reward.
+  function resetTask() {
+    setTimeout(function () {
+      var old = document.querySelector("#adMissionsBody adsgram-task");
+      if (!old) return;
+      var fresh = old.cloneNode(true);
+      fresh.__orig = old.__orig || old; // the app's own listeners live on the first element
+      old.parentNode.replaceChild(fresh, old);
+    }, 600);
+  }
+
+  function guardTask() {
+    window.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("#adMissionsBody .ad-mission-btn");
+      if (b && !/btn-(claim|done)/.test(b.className)) goAt = Date.now();
+    }, true);
+    window.addEventListener("reward", function (e) {
+      var el = e.target;
+      if (!el || el.tagName !== "ADSGRAM-TASK") return;
+      if (goAt && Date.now() - goAt < 10000) { // skipped early: no claim
+        e.stopImmediatePropagation();
+        var t = document.getElementById("toast");
+        if (t) {
+          t.textContent = msg(0);
+          t.classList.add("show");
+          setTimeout(function () { t.classList.remove("show"); }, 3000);
+        }
+        resetTask();
+        return;
+      }
+      if (el.__orig) el.__orig.dispatchEvent(new Event("reward"));
+    }, true);
+  }
+
 
   var TEXT = {
     en: { title: "Ad missions completed", sub: "You completed all {max} ad missions. New missions unlock in:", done: "Unlocking..." },
     ru: { title: "Рекламные миссии выполнены", sub: "Вы выполнили все {max} рекламных миссий. Новые откроются через:", done: "Открываем..." },
+    bn: { title: "বিজ্ঞাপন মিশন শেষ হয়েছে", sub: "আপনি সব {max}টি বিজ্ঞাপন মিশন শেষ করেছেন। নতুন মিশন আসবে:", done: "খোলা হচ্ছে..." },
+    hi: { title: "विज्ञापन मिशन पूरे हुए", sub: "आपने सभी {max} विज्ञापन मिशन पूरे कर लिए हैं। नए मिशन खुलेंगे:", done: "खुल रहा है..." },
     ar: { title: "اكتملت مهام الإعلانات", sub: "لقد أكملت جميع مهام الإعلانات ({max}). ستتوفر مهام جديدة بعد:", done: "جارٍ الفتح..." }
   };
 
@@ -31,10 +95,14 @@
     try {
       var tg = window.Telegram && window.Telegram.WebApp;
       var code = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
-      code = String(code || document.documentElement.lang || "en").slice(0, 2).toLowerCase();
+      var uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+      var saved = "";
+      try { saved = localStorage.getItem("hoocooh_lang_" + uid) || ""; } catch (_) {}
+      code = String(pickedLang || saved || code || document.documentElement.lang || "en").slice(0, 2).toLowerCase();
       return TEXT[code] ? code : "en";
     } catch (e) { return "en"; }
   }
+  window.__appLang = lang;
   function tr(key) { return (TEXT[lang()] || TEXT.en)[key].replace("{max}", String(STATE.max)); }
 
   function injectStyle() {
@@ -43,6 +111,8 @@
     st.id = "adMissionGuardStyle";
     // Hidden but NOT display:none, so the app's own "is the widget rendered?" check keeps working.
     st.textContent =
+      ".toast{white-space:normal !important;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;" +
+      "text-align:center;line-height:1.45;border-radius:16px !important;overflow-wrap:break-word;}" +
       "#adMissionsBody." + LOCK_CLASS + " > *{position:absolute !important;left:-9999px !important;top:0 !important;" +
       "visibility:hidden !important;pointer-events:none !important;}" +
       "#" + BOX_ID + "{padding:16px 14px;text-align:center;border-radius:14px;margin:6px 0;" +
@@ -158,6 +228,15 @@
       var p = realFetch.apply(this, arguments);
       try {
         var url = typeof input === "string" ? input : (input && input.url) || "";
+        var sent = String((init && init.body) || "");
+        if (url.indexOf("/api/user") !== -1) {
+          p.then(function (resp) {
+            resp.clone().json().then(function (d) { if (d && d.language) pickedLang = d.language; }).catch(function () {});
+          }).catch(function () {});
+        }
+        if (sent.indexOf("claim_ad_mission") !== -1) {
+          p.then(function (resp) { if (!resp.ok) resetTask(); }).catch(resetTask);
+        }
         if (url.indexOf("/api/ads") !== -1) {
           p.then(function (resp) {
             try {
@@ -184,6 +263,12 @@
   function init() {
     hookFetch();
     injectStyle();
+    fixToast();
+    guardTask();
+    window.addEventListener("click", function (e) {
+      var pill = e.target && e.target.closest && e.target.closest(".lang-option-pill[data-lang]");
+      if (pill) pickedLang = pill.getAttribute("data-lang");
+    }, true);
     watchContainer();
     setTimeout(function () { fetchStatus(true); }, 1500);
     document.addEventListener("visibilitychange", function () {
