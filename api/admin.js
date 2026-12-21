@@ -456,6 +456,46 @@ const paidAgg = await withdrawalsCol.aggregate([
       }
 
       // 2. Withdrawals List
+      // Read-only: users who joined (or were last active) on one day, with their withdraw requests
+      if (action === "users_by_date") {
+        const from = Number(req.query.from);
+        const to = from + 24 * 60 * 60 * 1000;
+        if (!from) { res.status(400).json({ error: "Date is required" }); return; }
+        const days = Math.max(1, Math.min(365, Number(req.query.days) || 7));
+        const byActive = req.query.mode === "active";
+        const filter = {
+          dataPurged: { $ne: true },
+          ttlExpireAt: { $exists: false },
+          $and: [
+            byActive ? { lastActiveAt: { $gte: new Date(from), $lt: new Date(to) } } : { createdAt: { $gte: from, $lt: to } },
+            { lastActiveAt: { $gte: new Date(Date.now() - days * 86400000) } }
+          ]
+        };
+        const total = await usersCol.countDocuments(filter);
+        const page = Math.max(0, Number(req.query.page) || 0);
+        const users = await usersCol.find(filter).sort({ createdAt: -1 }).skip(page * 50).limit(50).toArray();
+        const ids = users.flatMap((u) => [String(u.telegramId), Number(u.telegramId)]);
+        const list = await withdrawalsCol.find({ telegramId: { $in: ids } }).sort({ createdAt: -1 }).toArray();
+        res.status(200).json({
+          ok: true,
+          total,
+          page,
+          users: users.map((u) => ({
+            telegramId: u.telegramId, username: u.username || "", name: u.firstName || u.name || "",
+            balance: u.balance || 0, level: u.minerLevel || 1, referrals: u.recruitsCount || 0,
+            referredBy: u.referredBy || "", ads: u.totalAdsWatched || 0, missions: u.adMissionsCompleted || 0,
+            wallet: u.boundWalletAddress || "", ip: u.lastIp || "", device: u.lastDeviceId || "",
+            joined: u.createdAt || 0, lastActive: u.lastActiveAt || 0,
+            banned: Boolean(u.isBanned), suspicious: Boolean(u.isSuspicious || u.isHighRiskHacker || u.isFakeAdBypasser),
+            withdrawals: list.filter((w) => String(w.telegramId) === String(u.telegramId)).map((w) => ({
+              amount: w.amount || w.coins || 0, ton: w.tonAmount || "", status: w.status || "",
+              wallet: w.walletAddress || w.address || w.wallet || "", at: w.createdAt || 0
+            }))
+          }))
+        });
+        return;
+      }
+
       if (action === "withdrawals") {
         // Auto-purge any excess withdrawal history older than the 5 latest per user
         purgeAllExcessWithdrawals(withdrawalsCol).catch(() => {});
