@@ -128,6 +128,11 @@ app.use((req, res, next) => {
     return next();
   }
 
+  // Adsgram's servers send no custom headers; these routes are protected by ADSGRAM_S2S_SECRET
+  if (req.method === "GET" && /^\/api\/(adsgram-reward|adsgram-task-reward|s2s-reward)\/?$/.test(req.path)) {
+    return next();
+  }
+
   const incomingSecret = req.headers["x-vps-bridge-secret"];
   const isDirectTelegram = req.headers["x-telegram-init-data"] || req.headers["x-telegram-bot-api-secret-token"];
   const isAuthAdmin = req.headers["authorization"] || req.headers["x-admin-password"];
