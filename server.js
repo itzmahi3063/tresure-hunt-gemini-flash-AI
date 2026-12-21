@@ -234,7 +234,36 @@ function reloadRamHtmlCache() {
 }
 reloadRamHtmlCache();
 
+// TELEGRAM_ONLY=true (.env): the game page is sent only to a request carrying valid Telegram initData.
+const { validateInitData } = require("./lib/telegramAuth");
+const GATE_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script>
+(function(){
+  var deny='{"ok":false,"error":"forbidden","message":"Forbidden"}';
+  var d=new URLSearchParams(location.hash.slice(1)).get("tgWebAppData")||"";
+  try{if(d)sessionStorage.setItem("tgd",d);else d=sessionStorage.getItem("tgd")||"";}catch(e){}
+  function show(t){document.body.textContent=t;}
+  if(!d)return show(deny);
+  fetch(location.pathname+location.search,{headers:{"x-telegram-init-data":d},cache:"no-store"}).then(function(r){
+    if(r.status===403)return show(deny);
+    if(!r.ok)throw 0;
+    return r.text().then(function(h){document.open();document.write(h);document.close();});
+  }).catch(function(){show("Connection problem. Please reopen the app.");});
+})();
+</script>`;
+
 function sendFastHtml(req, res, isIndex = true) {
+  if (isIndex && String(process.env.TELEGRAM_ONLY || "").toLowerCase() === "true") {
+    const initData = req.headers["x-telegram-init-data"];
+    res.setHeader("Cache-Control", "no-store");
+    if (!initData) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.end(GATE_HTML);
+    }
+    if (!validateInitData(initData, process.env.TELEGRAM_BOT_TOKEN)) {
+      return res.status(403).json({ ok: false, error: "forbidden", message: "Forbidden" });
+    }
+  }
+
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0");
   res.setHeader("Pragma", "no-cache");
@@ -260,12 +289,21 @@ function sendFastHtml(req, res, isIndex = true) {
   res.sendFile(path.join(publicDir, isIndex ? "index.html" : "admin.html"));
 }
 
+// Catch encoded or differently-cased index.html paths before express.static can serve the file
+app.use((req, res, next) => {
+  let p = req.path;
+  try { p = decodeURIComponent(p); } catch (_) {}
+  if ((req.method === "GET" || req.method === "HEAD") && /index\.html\/*$/i.test(p)) return sendFastHtml(req, res, true);
+  next();
+});
+
 app.get("/", (req, res) => sendFastHtml(req, res, true));
 app.get("/index.html", (req, res) => sendFastHtml(req, res, true));
 app.get("/admin", (req, res) => sendFastHtml(req, res, false));
 app.get("/admin.html", (req, res) => sendFastHtml(req, res, false));
 
 app.use(express.static(publicDir, {
+  index: false,
   setHeaders: (res, filePath) => {
     if (filePath.endsWith(".html") || filePath.endsWith(".htm")) {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0");
@@ -495,4 +533,3 @@ try {
 } catch (workerErr) {
   console.warn("[VPS Worker] Notice:", workerErr.message);
 }
-
