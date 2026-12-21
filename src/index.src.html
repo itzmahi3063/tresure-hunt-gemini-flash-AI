@@ -7497,7 +7497,18 @@
     font-weight: 600;
     color: var(--text-dim, #778d99);
     line-height: 1.45;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
+  }
+  .cf-gate-hint {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent, #20b8a3);
+    background: rgba(32, 184, 163, 0.10);
+    border: 1px solid rgba(32, 184, 163, 0.25);
+    border-radius: 12px;
+    padding: 8px 10px;
+    line-height: 1.4;
+    margin-bottom: 14px;
   }
   .cf-gate-widget-wrap {
     display: flex;
@@ -9266,10 +9277,11 @@
 
   <!-- Terms & Conditions Modal -->
   <div id="cfTurnstileGate" class="cf-gate-overlay" style="display: none;">
-    <div class="cf-gate-card">
+    <div class="cf-gate-card" id="cfTurnstileCard">
       <div class="cf-gate-icon">🛡️</div>
-      <div class="cf-gate-title">Quick Check</div>
-      <div class="cf-gate-sub">Prove you are a real player: finish the check below to enter TREASURE HUNT.</div>
+      <div class="cf-gate-title" id="cfTurnstileTitle">Quick Check</div>
+      <div class="cf-gate-sub" id="cfTurnstileSub">Prove you are a real player: finish the check below to enter TREASURE HUNT.</div>
+      <div class="cf-gate-hint" id="cfTurnstileHint">👆 If the box on the side is empty, just tap that empty box to 100% verify!</div>
       <div class="cf-gate-widget-wrap">
         <div id="cfTurnstileWidget"></div>
       </div>
@@ -17647,19 +17659,105 @@
     triggerDismissWhenReady();
   });
 
+  var CF_GATE_I18N = {
+    en: {
+      title: "Quick Check",
+      sub: "Prove you are a real player: finish the check below to enter TREASURE HUNT.",
+      hint: "👆 If the box on the side is empty, just tap that empty box to 100% verify!",
+      waiting: "Verifying human check...",
+      confirming: "Confirming with server...",
+      ok: "✅ Verified! Welcome to TREASURE HUNT.",
+      fail: "Verification failed. Retrying...",
+      netErr: "Network error. Retrying...",
+      err: "Check error",
+      loadErr: "Could not load Cloudflare widget."
+    },
+    bn: {
+      title: "দ্রুত নিরাপত্তা যাচাই",
+      sub: "আপনি যে একজন আসল খেলোয়াড় তা নিশ্চিত করতে নিচের যাচাইটি সম্পন্ন করুন।",
+      hint: "👆 পাশের বক্সটি খালি হয়ে থাকলে শুধু ওই খালি বক্সে ক্লিক করলেই ১০০% ভেরিফাই হয়ে যাবে!",
+      waiting: "মানব যাচাই চলছে...",
+      confirming: "সার্ভারের সাথে যাচাই হচ্ছে...",
+      ok: "✅ ভেরিফাই সম্পন্ন! TREASURE HUNT-এ স্বাগতম।",
+      fail: "যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা হচ্ছে...",
+      netErr: "নেটওয়ার্ক সমস্যা। আবার চেষ্টা হচ্ছে...",
+      err: "যাচাই সমস্যা",
+      loadErr: "Cloudflare উইজেট লোড হয়নি।"
+    },
+    hi: {
+      title: "त्वरित सुरक्षा जांच",
+      sub: "यह साबित करने के लिए कि आप एक असली खिलाड़ी हैं, नीचे दी गई जांच पूरी करें।",
+      hint: "👆 यदि पास वाला बॉक्स खाली है, तो बस उस खाली बॉक्स पर क्लिक करें — 100% वेरिफाई हो जाएगा!",
+      waiting: "मानव जांच हो रही है...",
+      confirming: "सर्वर से पुष्टि हो रही है...",
+      ok: "✅ वेरिफाई सफल! TREASURE HUNT में आपका स्वागत है।",
+      fail: "वेरिफिकेशन विफल। पुनः प्रयास हो रहा है...",
+      netErr: "नेटवर्क त्रुटि। पुनः प्रयास हो रहा है...",
+      err: "जांच त्रुटि",
+      loadErr: "Cloudflare विजेट लोड नहीं हो सका।"
+    },
+    ru: {
+      title: "Быстрая проверка",
+      sub: "Подтвердите, что вы реальный игрок: завершите проверку ниже, чтобы войти в TREASURE HUNT.",
+      hint: "👆 Если окошко рядом пустое — просто нажмите на него, и проверка пройдёт на 100%!",
+      waiting: "Проверка безопасности...",
+      confirming: "Подтверждение на сервере...",
+      ok: "✅ Проверка пройдена! Добро пожаловать в TREASURE HUNT.",
+      fail: "Ошибка проверки. Повтор...",
+      netErr: "Ошибка сети. Повтор...",
+      err: "Ошибка проверки",
+      loadErr: "Не удалось загрузить виджет Cloudflare."
+    },
+    ar: {
+      title: "فحص أمني سريع",
+      sub: "أثبت أنك لاعب حقيقي: أكمل التحقق أدناه للدخول إلى TREASURE HUNT.",
+      hint: "👆 إذا كان المربع الفارغ بجانبك غير محدد، فقط اضغط على المربع الفارغ وسيتم التحقق 100%!",
+      waiting: "جارٍ التحقق البشري...",
+      confirming: "جارٍ التأكيد مع الخادم...",
+      ok: "✅ تم التحقق! مرحباً بك في TREASURE HUNT.",
+      fail: "فشل التحقق. جارٍ إعادة المحاولة...",
+      netErr: "خطأ في الشبكة. جارٍ إعادة المحاولة...",
+      err: "خطأ في التحقق",
+      loadErr: "تعذر تحميل أداة Cloudflare."
+    }
+  };
+  function getCfGateLang() {
+    try {
+      if (user && user.languageSelected && typeof currentLang === "string" && CF_GATE_I18N[currentLang]) {
+        return currentLang;
+      }
+      var tgCode = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
+      var c = String(tgCode || currentLang || "en").slice(0, 2).toLowerCase();
+      return CF_GATE_I18N[c] ? c : "en";
+    } catch (e) { return "en"; }
+  }
+  function getCfGateDict() {
+    return CF_GATE_I18N[getCfGateLang()] || CF_GATE_I18N.en;
+  }
+
   var _cfGateActive = false;
   var _cfWidgetId = null;
   function showTurnstileGate(siteKey) {
     if (!siteKey || _cfGateActive) return;
     var gate = document.getElementById("cfTurnstileGate");
+    var card = document.getElementById("cfTurnstileCard");
+    var titleEl = document.getElementById("cfTurnstileTitle");
+    var subEl = document.getElementById("cfTurnstileSub");
+    var hintEl = document.getElementById("cfTurnstileHint");
     var box = document.getElementById("cfTurnstileWidget");
     var statusEl = document.getElementById("cfTurnstileStatus");
     if (!gate || !box) return;
+    var langCode = getCfGateLang();
+    var dict = getCfGateDict();
+    if (card) card.setAttribute("dir", langCode === "ar" ? "rtl" : "ltr");
+    if (titleEl) titleEl.textContent = dict.title;
+    if (subEl) subEl.textContent = dict.sub;
+    if (hintEl) hintEl.textContent = dict.hint;
     _cfGateActive = true;
     gate.style.display = "flex";
     if (statusEl) {
       statusEl.className = "cf-gate-status";
-      statusEl.textContent = "Verifying human check...";
+      statusEl.textContent = dict.waiting;
     }
 
     var tries = 0;
@@ -17673,21 +17771,24 @@
           _cfWidgetId = window.turnstile.render(box, {
             sitekey: siteKey,
             theme: isDark ? "dark" : "light",
+            language: langCode,
             appearance: "always",
             retry: "auto",
             "retry-interval": 4000,
             "refresh-expired": "auto",
             callback: function(token) {
+              var d = getCfGateDict();
               if (statusEl) {
                 statusEl.className = "cf-gate-status";
-                statusEl.textContent = "Confirming with server...";
+                statusEl.textContent = d.confirming;
               }
               apiPost({ action: "verify_turnstile", token: token }).then(function(r) {
+                var d2 = getCfGateDict();
                 if (r && r.ok && r.data && r.data.turnstileVerified) {
                   user.turnstileVerified = true;
                   if (statusEl) {
                     statusEl.className = "cf-gate-status ok";
-                    statusEl.textContent = "✅ Verified! Welcome to TREASURE HUNT.";
+                    statusEl.textContent = d2.ok;
                   }
                   setTimeout(function() {
                     gate.style.opacity = "0";
@@ -17702,14 +17803,15 @@
                 } else {
                   if (statusEl) {
                     statusEl.className = "cf-gate-status err";
-                    statusEl.textContent = "Verification failed. Retrying...";
+                    statusEl.textContent = d2.fail;
                   }
                   try { window.turnstile.reset(_cfWidgetId); } catch(e){}
                 }
               }).catch(function() {
+                var d2 = getCfGateDict();
                 if (statusEl) {
                   statusEl.className = "cf-gate-status err";
-                  statusEl.textContent = "Network error. Retrying...";
+                  statusEl.textContent = d2.netErr;
                 }
                 try { window.turnstile.reset(_cfWidgetId); } catch(e){}
               });
@@ -17721,9 +17823,10 @@
               try { window.turnstile.reset(_cfWidgetId); } catch(e){}
             },
             "error-callback": function(errCode) {
+              var d = getCfGateDict();
               if (statusEl) {
                 statusEl.className = "cf-gate-status err";
-                statusEl.textContent = "Check error" + (errCode ? " (" + errCode + ")" : "") + ". Retrying...";
+                statusEl.textContent = d.err + (errCode ? " (" + errCode + ")" : "") + "...";
               }
               setTimeout(function() {
                 try { window.turnstile.reset(_cfWidgetId); } catch(e){}
@@ -17731,9 +17834,10 @@
             }
           });
         } catch (err) {
+          var d = getCfGateDict();
           if (statusEl) {
             statusEl.className = "cf-gate-status err";
-            statusEl.textContent = "Could not load Cloudflare widget.";
+            statusEl.textContent = d.loadErr;
           }
         }
       } else if (tries > 75) {
