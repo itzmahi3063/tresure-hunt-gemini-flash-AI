@@ -67,6 +67,18 @@ function adMissionPublicState(state) {
   };
 }
 
+// Waits up to 8s for an unused Adsgram S2S receipt; returns the fresh user or null.
+async function waitForS2s(usersCol, id, field, consumedFields) {
+  for (let i = 0; i < 9; i++) {
+    const u = await usersCol.findOne({ _id: id });
+    const at = Number((u && u[field]) || 0);
+    const used = Math.max(0, ...consumedFields.map((k) => Number((u && u[k]) || 0)));
+    if (at > used && Date.now() - at < 300000) return u;
+    if (i < 8) await new Promise((r) => setTimeout(r, 1000));
+  }
+  return null;
+}
+
 module.exports = withVpsFallback(async (req, res) => {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!botToken) {
@@ -109,20 +121,16 @@ module.exports = withVpsFallback(async (req, res) => {
       req.headers["x-s2s-secret"] || ""
     ).trim();
 
+    // Only the dedicated S2S secret (from .env) is accepted. Fail closed if it is missing.
     const s2sSecretEnv = (process.env.ADSGRAM_S2S_SECRET || "").trim();
-    const fallbackSecret = (process.env.ADMIN_SECRET_KEY || "").trim();
-    const botToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
-
-    // Flexible & robust secret matching against all configured secrets
-    const isAuthorizedSecret = Boolean(
-      (s2sSecretEnv && providedSecret === s2sSecretEnv) ||
-      (fallbackSecret && providedSecret === fallbackSecret) ||
-      (botToken && providedSecret === botToken) ||
-      (!s2sSecretEnv && !providedSecret) // Allow if no custom secret env variable was configured
-    );
-
-    if (!isAuthorizedSecret) {
-      console.warn("[Adsgram S2S] Unauthorized secret:", { providedSecret });
+    if (s2sSecretEnv.length < 24) {
+      console.error("[Adsgram S2S] ADSGRAM_S2S_SECRET is missing or too short in .env");
+      res.status(503).json({ ok: false, error: "S2S is not configured" });
+      return;
+    }
+    const sha = (v) => require("crypto").createHash("sha256").update(v).digest();
+    if (!require("crypto").timingSafeEqual(sha(providedSecret), sha(s2sSecretEnv))) {
+      console.warn("[Adsgram S2S] Unauthorized callback rejected");
       res.status(401).json({ ok: false, error: "Unauthorized: Invalid or missing postback secret key" });
       return;
     }
@@ -177,13 +185,17 @@ module.exports = withVpsFallback(async (req, res) => {
 
       // Record Adsgram S2S verification receipt:
       // Confirmed for BOTH Rewarded Video Ad (49079) and Task Ad (task-53937)!
-      const updateSet = {
-        lastAdsgramS2sRewardAt: now,
-        lastAdsgramS2sBlockId: blockId || "59700",
-        lastAdsgramS2sTaskRewardAt: now,
-        lastAdsgramS2sTaskBlockId: blockId || "task-59702",
-        lastActiveAt: new Date()
-      };
+      // block=task-xxxx confirms only tasks, a numeric block only reward ads; no block keeps the old behaviour (both)
+      const isTaskBlock = blockId.startsWith("task-");
+      const updateSet = { lastActiveAt: new Date() };
+      if (!blockId || !isTaskBlock) {
+        updateSet.lastAdsgramS2sRewardAt = now;
+        updateSet.lastAdsgramS2sBlockId = blockId || "59700";
+      }
+      if (!blockId || isTaskBlock) {
+        updateSet.lastAdsgramS2sTaskRewardAt = now;
+        updateSet.lastAdsgramS2sTaskBlockId = blockId || "task-59702";
+      }
 
       const updateOp = {
         $set: updateSet,
@@ -421,7 +433,7 @@ module.exports = withVpsFallback(async (req, res) => {
       const prevMissionCount = user.adMissionsInCycle;
       const prevMissionLock = user.adMissionLockedUntil;
 
-      let lastTaskS2s = Number(user.lastAdsgramS2sTaskRewardAt || user.lastAdsgramS2sRewardAt || 0);
+      let lastTaskS2s = Number(user.lastAdsgramS2sTaskRewardAt || 0);
       let lastTaskConsumed = Number(user.lastAdsgramS2sTaskConsumedAt || 0);
       let isTaskS2sConfirmed = (lastTaskS2s > 0) && (lastTaskS2s > lastTaskConsumed) && ((now - lastTaskS2s) < 300000);
 
@@ -429,7 +441,7 @@ module.exports = withVpsFallback(async (req, res) => {
       if (!isTaskS2sConfirmed) {
         const freshUser = await usersCol.findOne({ _id: user._id });
         if (freshUser) {
-          const freshS2s = Number(freshUser.lastAdsgramS2sTaskRewardAt || freshUser.lastAdsgramS2sRewardAt || 0);
+          const freshS2s = Number(freshUser.lastAdsgramS2sTaskRewardAt || 0);
           const freshConsumed = Number(freshUser.lastAdsgramS2sTaskConsumedAt || 0);
           if ((freshS2s > 0) && (freshS2s > freshConsumed) && ((Date.now() - freshS2s) < 300000)) {
             isTaskS2sConfirmed = true;
@@ -437,6 +449,11 @@ module.exports = withVpsFallback(async (req, res) => {
             lastTaskConsumed = freshConsumed;
           }
         }
+      }
+
+      if (!isTaskS2sConfirmed && String(process.env.AD_MISSION_REQUIRE_S2S || "").toLowerCase() === "true") {
+        const late = await waitForS2s(usersCol, user._id, "lastAdsgramS2sTaskRewardAt", ["lastAdsgramS2sTaskConsumedAt"]);
+        if (late) isTaskS2sConfirmed = true;
       }
 
       // Mission completion verification:
@@ -795,6 +812,17 @@ module.exports = withVpsFallback(async (req, res) => {
         }
       }
 
+      if (!isS2sValid && String(process.env.ADSGRAM_REQUIRE_S2S || "").toLowerCase() === "true") {
+        const late = await waitForS2s(usersCol, user._id, "lastAdsgramS2sRewardAt",
+          ["lastAdsgramS2sConsumedAt", "lastWatchEarnS2sConsumedAt", "lastSpinS2sConsumedAt"]);
+        if (!late) {
+          res.status(400).json({ ok: false, error: "Ad not yet confirmed by Adsgram. Please try again." });
+          return;
+        }
+        user = late;
+        isS2sValid = true;
+      }
+
       // If S2S callback was delayed, verify that the user genuinely watched the video:
       if (!isS2sValid) {
         if (duration < 5000) {
@@ -967,6 +995,17 @@ module.exports = withVpsFallback(async (req, res) => {
             user = freshUser;
           }
         }
+      }
+
+      if (!isS2sValid && String(process.env.ADSGRAM_REQUIRE_S2S || "").toLowerCase() === "true") {
+        const late = await waitForS2s(usersCol, user._id, "lastAdsgramS2sRewardAt",
+          ["lastAdsgramS2sConsumedAt", "lastWatchEarnS2sConsumedAt", "lastSpinS2sConsumedAt"]);
+        if (!late) {
+          res.status(400).json({ ok: false, error: "Ad not yet confirmed by Adsgram. Please try again." });
+          return;
+        }
+        user = late;
+        isS2sValid = true;
       }
 
       // If S2S callback was delayed, verify that the user genuinely watched the video:
