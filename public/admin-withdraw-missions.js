@@ -1,0 +1,40 @@
+// Withdraw page: show only requests from users with exactly N Ad Missions. Empty box = everyone.
+(function () {
+  "use strict";
+  var value = "";
+  var realFetch = window.fetch;
+  window.fetch = function (url, opts) {
+    try {
+      if (value !== "" && typeof url === "string" && url.indexOf("/api/admin?") === 0 && url.indexOf("action=withdrawals") !== -1) {
+        url += "&missions=" + encodeURIComponent(value);
+      }
+    } catch (_) {}
+    return realFetch.call(this, url, opts);
+  };
+  function start() {
+    var pill = document.querySelector(".pill-filter");
+    if (!pill || !pill.parentNode) return;
+    var bar = document.createElement("div");
+    bar.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px";
+    bar.innerHTML = '<span style="font-size:12px;font-weight:700">🎯 Ad Missions =</span>' +
+      '<input id="wdMissionsBox" type="number" min="0" inputmode="numeric" placeholder="e.g. 425" style="width:110px;padding:6px 8px;border-radius:8px;border:1px solid #8886;background:#fff;color:#111">' +
+      '<button type="button" id="wdMissionsGo" class="btn-success" style="font-size:12px;padding:6px 12px">Show</button>' +
+      '<button type="button" id="wdMissionsClear" style="font-size:12px;padding:6px 12px;border-radius:8px">Clear</button>';
+    pill.parentNode.insertBefore(bar, pill);
+    function reload() { var a = document.querySelector(".pill-filter.active") || pill; a.click(); }
+    document.getElementById("wdMissionsGo").onclick = function () {
+      value = document.getElementById("wdMissionsBox").value.trim();
+      reload();
+    };
+    document.getElementById("wdMissionsClear").onclick = function () {
+      document.getElementById("wdMissionsBox").value = "";
+      value = "";
+      reload();
+    };
+    document.getElementById("wdMissionsBox").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") document.getElementById("wdMissionsGo").click();
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
