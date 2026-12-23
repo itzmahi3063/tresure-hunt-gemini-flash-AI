@@ -13507,7 +13507,8 @@
         var elapsed = Date.now() - missionGoClickedAt;
         isClaimingMission = true;
 
-        openS2sWaitingModal(
+        // No client-side wait: the server itself waits for Adsgram's confirmation during the claim
+        (function(d, st, sec, cb) { cb(undefined); })(
           "Verifying ad mission with Adsgram server...",
           "Waiting for server confirmation...",
           2,
