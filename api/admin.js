@@ -527,10 +527,14 @@ const paidAgg = await withdrawalsCol.aggregate([
           filter.status = reqStatus;
         }
 
+        // Optional filter: only users whose lifetime Ad Missions count is exactly this number
+        const missionsRaw = String(req.query.missions == null ? "" : req.query.missions).trim();
+        const missionsFilter = /^\d{1,7}$/.test(missionsRaw) ? Number(missionsRaw) : null;
+
         const rawList = await withdrawalsCol
           .find(filter)
           .sort({ createdAt: -1 })
-          .limit(500)
+          .limit(missionsFilter === null ? 500 : 5000)
           .toArray();
 
         // Attach user info (with projection for minimal DB memory/CPU)
@@ -563,6 +567,7 @@ const paidAgg = await withdrawalsCol.aggregate([
               suspiciousReason: 1,
               penaltyNotice: 1,
               fraudScore: 1,
+              adMissionsCompleted: 1,
               registeredIp: 1,
               lastIp: 1
             }
@@ -617,6 +622,7 @@ const paidAgg = await withdrawalsCol.aggregate([
             name: (u.firstName || "") + (u.lastName ? " " + u.lastName : "") || "Miner",
             currentBalance: Number(u.balance || 0),
             recruitsCount: Number(u.recruitsCount || 0),
+            adMissions: Number(u.adMissionsCompleted || 0),
             isBanned: !!u.isBanned,
             isSuspicious: isSusp,
             isSuspiciousWithdrawalDistance: !!w.isSuspiciousWithdrawalDistance,
@@ -647,6 +653,10 @@ const paidAgg = await withdrawalsCol.aggregate([
           filteredList = list.filter(w => w.status === "PENDING" && w.isSuspicious);
         } else if (reqStatus === "PENDING") {
           filteredList = list.filter(w => w.status === "PENDING" && !w.isSuspicious);
+        }
+
+        if (missionsFilter !== null) {
+          filteredList = filteredList.filter(w => w.adMissions === missionsFilter);
         }
 
         const isAll = (req.query.all === "true" || req.query.all === "1");
