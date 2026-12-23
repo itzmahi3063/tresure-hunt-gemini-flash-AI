@@ -1639,6 +1639,42 @@ const paidAgg = await withdrawalsCol.aggregate([
         return;
       }
 
+      // Ban a user together with everyone they directly referred (dryRun=true only counts, changes nothing)
+      if (action === "ban_user_with_referrals") {
+        const { telegramId, reason, withdrawalId, dryRun } = req.body || {};
+        const tid = String(telegramId || "").trim();
+        if (!/^\d{3,20}$/.test(tid)) {
+          res.status(400).json({ error: "Valid telegramId required" });
+          return;
+        }
+        const numId = Number(tid);
+        const refFilter = { referredBy: { $in: [tid, numId] }, telegramId: { $nin: [tid, numId] } };
+        const referred = await usersCol.find(refFilter, { projection: { telegramId: 1, isBanned: 1 } }).limit(5000).toArray();
+        const toBan = referred.filter((u) => u.isBanned !== true);
+
+        if (dryRun === true) {
+          res.status(200).json({ ok: true, dryRun: true, referralsTotal: referred.length, referralsToBan: toBan.length });
+          return;
+        }
+
+        const banReason = String(reason || "Violation of TREASURE Mine rules & anti-cheat policies").trim();
+        const now = Date.now();
+        const banSet = { isBanned: true, banReason: banReason, bannedAt: now, bannedAtDate: new Date(), dataPurged: false };
+        const ids = [tid, numId, ...toBan.flatMap((u) => [String(u.telegramId), Number(u.telegramId)])].filter(Boolean);
+
+        await usersCol.updateMany({ telegramId: { $in: ids } }, { $set: banSet, $unset: { lastActiveAt: "" } });
+        await withdrawalsCol.updateMany(
+          { telegramId: { $in: ids }, status: "PENDING" },
+          { $set: { status: "REJECTED", reason: "User Banned: " + banReason, rejectedAt: now } }
+        );
+        if (botToken) {
+          const msg = `⛔ <b>Account Suspended</b>\n\nYour TREASURE Mine account has been suspended.\n<b>Reason:</b> ${banReason}`;
+          sendTelegramMsg(botToken, tid, msg);
+        }
+        res.status(200).json({ ok: true, bannedMain: tid, referralsBanned: toBan.length, message: `User ${tid} and ${toBan.length} referred users banned.` });
+        return;
+      }
+
       // 3b. Bulk Ban High Fraud Risk (80% - 100%) Users
       if (action === "bulk_ban_high_risk") {
         const candidates = await usersCol.find({
