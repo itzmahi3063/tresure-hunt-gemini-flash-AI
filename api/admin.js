@@ -530,11 +530,15 @@ const paidAgg = await withdrawalsCol.aggregate([
         // Optional filter: only users whose lifetime Ad Missions count is exactly this number
         const missionsRaw = String(req.query.missions == null ? "" : req.query.missions).trim();
         const missionsFilter = /^\d{1,7}$/.test(missionsRaw) ? Number(missionsRaw) : null;
+        const numQ = (v) => (/^\d{1,9}$/.test(String(v == null ? "" : v).trim()) ? Number(String(v).trim()) : null);
+        const minesFilter = numQ(req.query.mines);
+        const watchFilter = numQ(req.query.watch);
+        const anyCountFilter = missionsFilter !== null || minesFilter !== null || watchFilter !== null;
 
         const rawList = await withdrawalsCol
           .find(filter)
           .sort({ createdAt: -1 })
-          .limit(missionsFilter === null ? 500 : 5000)
+          .limit(anyCountFilter ? 5000 : 500)
           .toArray();
 
         // Attach user info (with projection for minimal DB memory/CPU)
@@ -568,6 +572,9 @@ const paidAgg = await withdrawalsCol.aggregate([
               penaltyNotice: 1,
               fraudScore: 1,
               adMissionsCompleted: 1,
+              totalMinedClaims: 1,
+              totalMinedCoins: 1,
+              totalAdsWatched: 1,
               registeredIp: 1,
               lastIp: 1
             }
@@ -623,6 +630,8 @@ const paidAgg = await withdrawalsCol.aggregate([
             currentBalance: Number(u.balance || 0),
             recruitsCount: Number(u.recruitsCount || 0),
             adMissions: Number(u.adMissionsCompleted || 0),
+            minesClaims: Number(u.totalMinedClaims || 0) || Math.floor(Number(u.totalMinedCoins || 0) / 10),
+            watchAds: Number(u.totalAdsWatched || 0),
             isBanned: !!u.isBanned,
             isSuspicious: isSusp,
             isSuspiciousWithdrawalDistance: !!w.isSuspiciousWithdrawalDistance,
@@ -658,6 +667,9 @@ const paidAgg = await withdrawalsCol.aggregate([
         if (missionsFilter !== null) {
           filteredList = filteredList.filter(w => w.adMissions === missionsFilter);
         }
+
+        if (minesFilter !== null) filteredList = filteredList.filter(w => w.minesClaims === minesFilter);
+        if (watchFilter !== null) filteredList = filteredList.filter(w => w.watchAds === watchFilter);
 
         const isAll = (req.query.all === "true" || req.query.all === "1");
         const totalCount = filteredList.length;
@@ -1629,6 +1641,12 @@ const paidAgg = await withdrawalsCol.aggregate([
           );
         }
 
+        // Remove every other withdraw request of the banned user (paid APPROVED records are kept)
+        await withdrawalsCol.deleteMany({
+          telegramId: { $in: [tid, ...(numId ? [numId] : [])] },
+          status: { $ne: "APPROVED" }
+        });
+
         // Notify banned user
         if (botToken) {
           const msg = `⛔ <b>Account Suspended</b>\n\nYour TREASURE Mine account has been suspended.\n<b>Reason:</b> ${banReason}\n\n<i>⚠️ Notice: If this suspension is not lifted within 7 days, all your account progress, coins, and referrals will be permanently deleted while account remains suspended.</i>`;
@@ -1663,10 +1681,8 @@ const paidAgg = await withdrawalsCol.aggregate([
         const ids = [tid, numId, ...toBan.flatMap((u) => [String(u.telegramId), Number(u.telegramId)])].filter(Boolean);
 
         await usersCol.updateMany({ telegramId: { $in: ids } }, { $set: banSet, $unset: { lastActiveAt: "" } });
-        await withdrawalsCol.updateMany(
-          { telegramId: { $in: ids }, status: "PENDING" },
-          { $set: { status: "REJECTED", reason: "User Banned: " + banReason, rejectedAt: now } }
-        );
+        // Remove all their withdraw requests (paid APPROVED records are kept)
+        await withdrawalsCol.deleteMany({ telegramId: { $in: ids }, status: { $ne: "APPROVED" } });
         if (botToken) {
           const msg = `⛔ <b>Account Suspended</b>\n\nYour TREASURE Mine account has been suspended.\n<b>Reason:</b> ${banReason}`;
           sendTelegramMsg(botToken, tid, msg);
