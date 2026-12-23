@@ -1867,6 +1867,7 @@
                 <button class="btn-success" onclick="approveWithdrawal('${w.id}', '${Number(w.usdtAmount).toFixed(2)}', '${w.walletAddress}', this)">${approveBtnText}</button>
                 <button class="btn-secondary" onclick="rejectWithdrawal('${w.id}', this)">Reject</button>
                 <button class="btn-danger" onclick="banUserFromW('${w.telegramId}', '${w.id}')">Ban</button>
+                <button class="btn-danger" style="background:#7f1d1d" onclick="banWithReferrals('${w.telegramId}', '${w.id}')">Ban with Refer user</button>
               </div>
             `;
           } else {
@@ -3011,7 +3012,7 @@
 
     var banBtn = isBanned
       ? `<button class="btn-success" onclick="unbanUserAction('${u.telegramId}')">✅ Unban / Restore User</button>`
-      : `<button class="btn-danger" onclick="banUserAction('${u.telegramId}')">⛔ Suspend / Ban User</button>`;
+      : `<button class="btn-danger" onclick="banUserAction('${u.telegramId}')">⛔ Suspend / Ban User</button> <button class="btn-danger" style="background:#7f1d1d" onclick="banWithReferrals('${u.telegramId}')">⛔ Ban with Refer user</button>`;
 
     var isPermanentGhostWarning = (u.isFakeAdBypasser || u.permanentWarning || u.securityFlag === "RED_FLAG_FAKE_AD_BYPASS");
 
@@ -3324,6 +3325,32 @@
       resultsBox.innerHTML = `<p style="text-align: center; color: var(--danger); padding: 20px;">Search error: ${e.message}</p>`;
     }
   }
+
+  // Ban a user together with everyone they directly referred
+  window.banWithReferrals = async function(uid, wId) {
+    if (isActionProcessing) return;
+    isActionProcessing = true;
+    try {
+      var pre = await apiAdmin("POST", null, { action: "ban_user_with_referrals", telegramId: uid, dryRun: true });
+      if (!pre.ok) { alert("⚠️ " + (pre.error || "Check failed")); return; }
+      var reason = prompt("Ban UID " + uid + " and " + pre.referralsToBan + " user(s) referred by them?", "Cheating / Referral abuse");
+      if (!reason) return;
+      var yes = prompt("⛔ This bans 1 + " + pre.referralsToBan + " accounts and rejects their pending withdrawals.\nType YES to confirm:");
+      if (!yes || yes.trim().toUpperCase() !== "YES") { alert("Cancelled. You must type YES."); return; }
+      var res = await apiAdmin("POST", null, { action: "ban_user_with_referrals", telegramId: uid, reason: reason, withdrawalId: wId });
+      if (res.ok) {
+        showToast("⛔ Banned " + uid + " + " + res.referralsBanned + " referred users");
+        if (typeof loadWithdrawals === "function") loadWithdrawals();
+        loadStats();
+      } else {
+        alert("⚠️ " + (res.error || "Ban failed"));
+      }
+    } catch (e) {
+      alert("❌ " + (e.message || e));
+    } finally {
+      isActionProcessing = false;
+    }
+  };
 
   window.banUserAction = async function(uid) {
     var reason = prompt(`Suspend UID ${uid}? User will immediately see the "Your account has been suspended" screen:`, "Cheating / Violation of terms");
