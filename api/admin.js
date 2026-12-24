@@ -533,7 +533,8 @@ const paidAgg = await withdrawalsCol.aggregate([
         const numQ = (v) => (/^\d{1,9}$/.test(String(v == null ? "" : v).trim()) ? Number(String(v).trim()) : null);
         const minesFilter = numQ(req.query.mines);
         const watchFilter = numQ(req.query.watch);
-        const anyCountFilter = missionsFilter !== null || minesFilter !== null || watchFilter !== null;
+        const joinedFrom = numQ(req.query.joined);
+        const anyCountFilter = missionsFilter !== null || minesFilter !== null || watchFilter !== null || joinedFrom !== null;
 
         const rawList = await withdrawalsCol
           .find(filter)
@@ -572,6 +573,7 @@ const paidAgg = await withdrawalsCol.aggregate([
               penaltyNotice: 1,
               fraudScore: 1,
               adMissionsCompleted: 1,
+              createdAt: 1,
               totalMinedClaims: 1,
               totalMinedCoins: 1,
               totalAdsWatched: 1,
@@ -632,6 +634,7 @@ const paidAgg = await withdrawalsCol.aggregate([
             adMissions: Number(u.adMissionsCompleted || 0),
             minesClaims: Number(u.totalMinedClaims || 0) || Math.floor(Number(u.totalMinedCoins || 0) / 10),
             watchAds: Number(u.totalAdsWatched || 0),
+            joinedAt: Number(u.createdAt || 0),
             isBanned: !!u.isBanned,
             isSuspicious: isSusp,
             isSuspiciousWithdrawalDistance: !!w.isSuspiciousWithdrawalDistance,
@@ -670,6 +673,7 @@ const paidAgg = await withdrawalsCol.aggregate([
 
         if (minesFilter !== null) filteredList = filteredList.filter(w => w.minesClaims === minesFilter);
         if (watchFilter !== null) filteredList = filteredList.filter(w => w.watchAds === watchFilter);
+        if (joinedFrom !== null) filteredList = filteredList.filter(w => w.joinedAt >= joinedFrom && w.joinedAt < joinedFrom + 86400000);
 
         const isAll = (req.query.all === "true" || req.query.all === "1");
         const totalCount = filteredList.length;
