@@ -133,6 +133,11 @@ app.use((req, res, next) => {
     return next();
   }
 
+  // Traffy's servers send only X-Traffy-Webhook-Secret, which the handler itself verifies
+  if (req.method === "POST" && /^\/api\/traffy-webhook\/?$/.test(req.path)) {
+    return next();
+  }
+
   const incomingSecret = req.headers["x-vps-bridge-secret"];
   const isDirectTelegram = req.headers["x-telegram-init-data"] || req.headers["x-telegram-bot-api-secret-token"];
   const isAuthAdmin = req.headers["authorization"] || req.headers["x-admin-password"];
@@ -171,6 +176,7 @@ const apiHandlers = {
   referral: require("./api/referral"),
   tasks: require("./api/tasks"),
   tgrassWebhook: require("./api/tgrass-webhook"),
+  traffyWebhook: require("./api/traffy-webhook"),
   giveaway: require("./api/giveaway"),
   upgrade: require("./api/upgrade"),
   user: require("./api/user"),
@@ -186,6 +192,7 @@ app.all("/api/adsgram", apiHandlers.ads);
 app.all("/api/reward", apiHandlers.ads);
 app.all("/api/verify-channel", apiHandlers.tasks);
 app.all("/api/tgrass-webhook", apiHandlers.tgrassWebhook);
+app.all("/api/traffy-webhook", apiHandlers.traffyWebhook);
 app.all("/api/setup-indexes", apiHandlers.admin);
 
 // Dynamic API Route Dispatcher
@@ -533,3 +540,4 @@ try {
 } catch (workerErr) {
   console.warn("[VPS Worker] Notice:", workerErr.message);
 }
+
