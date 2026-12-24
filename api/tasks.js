@@ -167,8 +167,11 @@ function mapTraffyTasksToOffers(traffyTasks, completedIds = []) {
     const id = String(t.assignment_id);
     if (doneSet.has(id)) continue;
     const link = String(t.target_link).trim();
-    const isChannel = String(t.target_resource_telegram_id || "").startsWith("-100");
-    const isBot = !isChannel && /t\.me\/[A-Za-z0-9_]*bot(\/|\?|$)/i.test(link);
+    // Traffy links are tracking redirects (not t.me), so the kind comes from the target id:
+    // -100... = channel/group, a positive id = bot or mini app.
+    const resId = String(t.target_resource_telegram_id || "").trim();
+    const isChannel = resId.startsWith("-100");
+    const isBot = !isChannel && (/^\d{5,}$/.test(resId) || /t\.me\/[A-Za-z0-9_]*bot(\/|\?|$)/i.test(link));
     out.push({ offer_id: id, type: isChannel ? "channel" : (isBot ? "bot" : "link"), name: String(t.title || ""), link, subscribed: false });
   }
   return out;
