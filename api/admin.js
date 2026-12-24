@@ -533,7 +533,7 @@ const paidAgg = await withdrawalsCol.aggregate([
         const numQ = (v) => (/^\d{1,9}$/.test(String(v == null ? "" : v).trim()) ? Number(String(v).trim()) : null);
         const minesFilter = numQ(req.query.mines);
         const watchFilter = numQ(req.query.watch);
-        const joinedFrom = numQ(req.query.joined);
+        const joinedFrom = /^\d{10,15}$/.test(String(req.query.joined || "").trim()) ? Number(String(req.query.joined).trim()) : null;
         const anyCountFilter = missionsFilter !== null || minesFilter !== null || watchFilter !== null || joinedFrom !== null;
 
         const rawList = await withdrawalsCol
