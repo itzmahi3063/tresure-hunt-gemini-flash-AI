@@ -14,7 +14,9 @@ const {
   getSpecialTaskHoldSummary,
   claimUnlockedSpecialHolds,
   FLYER_TASK_REWARD,
-  callFlyerApi
+  TRAFFY_TASK_REWARD,
+  callFlyerApi,
+  callTraffyApi
 } = require("../lib/tgrassHold");
 const https = require("https");
 const crypto = require("crypto");
@@ -111,7 +113,7 @@ function readSpecialTaskTokenMeta(telegramId, token) {
     return {
       offerIds,
       offerItems,
-      provider: data.p === "flyer" ? "flyer" : "tgrass",
+      provider: data.p === "flyer" ? "flyer" : (data.p === "traffy" ? "traffy" : "tgrass"),
       reward: Number(data.r) || SPECIAL_TASK_REWARD
     };
   } catch (e) {
@@ -153,6 +155,34 @@ function mapFlyerTasksToOffers(flyerResult, completedFlyerIds = []) {
     });
   }
   return out;
+}
+
+// Traffy: assignment -> offer. Kind comes from the target (channel ids start with -100, bots end with "bot").
+function mapTraffyTasksToOffers(traffyTasks, completedIds = []) {
+  if (!Array.isArray(traffyTasks)) return [];
+  const doneSet = new Set((Array.isArray(completedIds) ? completedIds : []).map(String));
+  const out = [];
+  for (const t of traffyTasks) {
+    if (!t || !t.assignment_id || !t.target_link) continue;
+    const id = String(t.assignment_id);
+    if (doneSet.has(id)) continue;
+    const link = String(t.target_link).trim();
+    const isChannel = String(t.target_resource_telegram_id || "").startsWith("-100");
+    const isBot = !isChannel && /t\.me\/[A-Za-z0-9_]*bot(\/|\?|$)/i.test(link);
+    out.push({ offer_id: id, type: isChannel ? "channel" : (isBot ? "bot" : "link"), name: String(t.title || ""), link, subscribed: false });
+  }
+  return out;
+}
+
+async function fetchTraffyOffers(telegramId, tgUser, completedIds) {
+  const r = await callTraffyApi("POST", "/tasks", {
+    telegram_id: Number(telegramId),
+    limit: 10,
+    first_name: tgUser.first_name || undefined,
+    username: tgUser.username || undefined,
+    language_code: String(tgUser.language_code || "ru")
+  });
+  return mapTraffyTasksToOffers(r && r.data && r.data.tasks, completedIds);
 }
 
 // Group raw offers into tasks: Task N = channel 1-2 + bot 1-2 + other 1-2.
@@ -415,7 +445,7 @@ module.exports = withVpsFallback(async (req, res) => {
           lang: "ru",
           is_premium: Boolean(tgUser.is_premium)
         };
-        const [tgSettled, flSettled] = await Promise.allSettled([
+        const [tgSettled, flSettled, trSettled] = await Promise.allSettled([
           (async () => {
             let tgRes = await callTgrassApi("/offers", payload);
             let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
@@ -435,10 +465,15 @@ module.exports = withVpsFallback(async (req, res) => {
             });
             const flOffers = mapFlyerTasksToOffers(flRes && flRes.data && flRes.data.result, user.completedFlyerTasks);
             return buildSpecialTasks(telegramId, flOffers, { provider: "flyer", reward: FLYER_TASK_REWARD }).length;
+          })(),
+          (async () => {
+            const trOffers = await fetchTraffyOffers(telegramId, tgUser, user.completedTraffyTasks);
+            return buildSpecialTasks(telegramId, trOffers, { provider: "traffy", reward: TRAFFY_TASK_REWARD }).length;
           })()
         ]);
         if (tgSettled.status === "fulfilled") availableCount += tgSettled.value;
         if (flSettled.status === "fulfilled") availableCount += flSettled.value;
+        if (trSettled.status === "fulfilled") availableCount += trSettled.value;
         res.status(200).json({
           ok: true,
           available: availableCount > 0 || (holdSummary.claimableBalance || 0) > 0,
@@ -472,7 +507,7 @@ module.exports = withVpsFallback(async (req, res) => {
           is_premium: Boolean(tgUser.is_premium)
         };
 
-        const [tgSettled, flSettled] = await Promise.allSettled([
+        const [tgSettled, flSettled, trSettled] = await Promise.allSettled([
           (async () => {
             let tgRes = await callTgrassApi("/offers", payload);
             let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
@@ -489,7 +524,8 @@ module.exports = withVpsFallback(async (req, res) => {
             user_id: Number(telegramId),
             language_code: tgLang || "ru",
             limit: 10
-          })
+          }),
+          fetchTraffyOffers(telegramId, tgUser, user.completedTraffyTasks)
         ]);
 
         const tgRes = (tgSettled.status === "fulfilled" && tgSettled.value.tgRes) || {};
@@ -506,13 +542,21 @@ module.exports = withVpsFallback(async (req, res) => {
           startTaskNo: tgrassTasks.length + 1
         });
 
+        const traffyOffers = (trSettled.status === "fulfilled" && trSettled.value) || [];
+        const traffyTasks = buildSpecialTasks(telegramId, traffyOffers, {
+          provider: "traffy",
+          reward: TRAFFY_TASK_REWARD,
+          startTaskNo: tgrassTasks.length + flyerTasks.length + 1
+        });
+
         res.status(200).json({
           ok: true,
-          tgrassStatus: (tgRes.data && tgRes.data.status) || (flyerTasks.length ? "ok" : "no_offers"),
+          tgrassStatus: (tgRes.data && tgRes.data.status) || ((flyerTasks.length || traffyTasks.length) ? "ok" : "no_offers"),
           reward: SPECIAL_TASK_REWARD,
           flyerReward: FLYER_TASK_REWARD,
+          traffyReward: TRAFFY_TASK_REWARD,
           ...holdSummary,
-          tasks: tgrassTasks.concat(flyerTasks)
+          tasks: tgrassTasks.concat(flyerTasks, traffyTasks)
         });
         return;
       }
@@ -728,6 +772,76 @@ module.exports = withVpsFallback(async (req, res) => {
             held: true,
             provider: "flyer",
             reward: flyerReward,
+            newBalance: updatedDoc.balance,
+            ...holdSummary
+          });
+          return;
+        }
+
+        if (provider === "traffy") {
+          const completedTraffy = Array.isArray(user.completedTraffyTasks) ? user.completedTraffyTasks.map(String) : [];
+          if (offerIds.some(id => completedTraffy.includes(id))) {
+            res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+            return;
+          }
+
+          let byId = {};
+          try {
+            const r = await callTraffyApi("POST", "/tasks/check", { telegram_id: Number(telegramId), assignment_ids: offerIds });
+            const list = (r && r.data && Array.isArray(r.data.results)) ? r.data.results : [];
+            list.forEach((x) => { if (x && x.assignment_id) byId[String(x.assignment_id)] = x; });
+          } catch (e) {}
+
+          const checks = offerIds.map((id) => {
+            const x = byId[id] || {};
+            const reason = String(x.reason || "");
+            return {
+              id,
+              ok: x.status === "completed" && x.rewarded !== false && x.payout_status !== "cancelled",
+              notCounted: x.status === "completed" && x.rewarded === false,
+              gone: x.status === "rejected" || ["expired", "not_found", "telegram_id_mismatch", "payout_cancelled", "already_completed"].includes(reason)
+            };
+          });
+
+          if (checks.some(c => c.gone)) {
+            res.status(200).json({ ok: false, expired: true, error: "Task expired. Please reopen Special Task." });
+            return;
+          }
+
+          if (!checks.every(c => c.ok)) {
+            res.status(200).json({
+              ok: false,
+              subscribed: false,
+              results: checks.map(c => ({ offerId: c.id, subscribed: c.ok })),
+              error: checks.some(c => c.notCounted)
+                ? "Subscription not counted: please join using the link inside the task."
+                : "Task not confirmed yet. Please join every channel and start every bot of this task first!"
+            });
+            return;
+          }
+
+          const traffyReward = Number(tokenReward) || TRAFFY_TASK_REWARD;
+          const claimUpdate = await usersCol.findOneAndUpdate(
+            { telegramId, completedTraffyTasks: { $nin: offerIds } },
+            { $addToSet: { completedTraffyTasks: { $each: offerIds } } },
+            { returnDocument: "after" }
+          );
+
+          const updatedDoc = claimUpdate && (claimUpdate.value || claimUpdate);
+          if (!updatedDoc) {
+            res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+            return;
+          }
+
+          await createSpecialTaskHold(db, telegramId, offerItems, traffyReward, "traffy");
+          const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+
+          res.status(200).json({
+            ok: true,
+            subscribed: true,
+            held: true,
+            provider: "traffy",
+            reward: traffyReward,
             newBalance: updatedDoc.balance,
             ...holdSummary
           });
