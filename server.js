@@ -134,7 +134,7 @@ app.use((req, res, next) => {
   }
 
   // Traffy's servers send only X-Traffy-Webhook-Secret, which the handler itself verifies
-  if (req.method === "POST" && /^\/api\/traffy-webhook\/?$/.test(req.path)) {
+  if ((req.method === "POST" || req.method === "GET") && /^\/api\/traffy-webhook\/?$/.test(req.path)) {
     return next();
   }
 
