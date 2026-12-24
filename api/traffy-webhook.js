@@ -20,8 +20,9 @@ module.exports = async (req, res) => {
 
   const expected = (process.env.TRAFFY_WEBHOOK_SECRET || "").trim();
   if (!expected) {
-    console.error("[Traffy Webhook] TRAFFY_WEBHOOK_SECRET is not set in .env");
-    res.status(503).json({ ok: false, error: "Webhook not configured" });
+    // Traffy shows the secret only after the URL is saved, so answer 200 now but process nothing.
+    console.warn("[Traffy Webhook] TRAFFY_WEBHOOK_SECRET is not set yet; event ignored");
+    res.status(200).json({ ok: true, ignored: true, reason: "Webhook secret not configured yet" });
     return;
   }
   const provided = String((req.headers && req.headers["x-traffy-webhook-secret"]) || "").trim();
