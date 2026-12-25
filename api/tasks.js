@@ -14,6 +14,8 @@ const {
   getSpecialTaskHoldSummary,
   claimUnlockedSpecialHolds,
   TRAFFY_TASK_REWARD,
+  FLOWLY_TASK_REWARD,
+  callFlowlyApi,
   callTraffyApi
 } = require("../lib/tgrassHold");
 const https = require("https");
@@ -111,7 +113,7 @@ function readSpecialTaskTokenMeta(telegramId, token) {
     return {
       offerIds,
       offerItems,
-      provider: data.p === "traffy" ? "traffy" : "tgrass",
+      provider: data.p === "traffy" ? "traffy" : (data.p === "flowly" ? "flowly" : "tgrass"),
       reward: Number(data.r) || SPECIAL_TASK_REWARD
     };
   } catch (e) {
@@ -150,6 +152,15 @@ function mapTraffyTasksToOffers(traffyTasks, completedIds = []) {
     out.push({ offer_id: id, type: isChannel ? "channel" : (isBot ? "bot" : "link"), name: String(t.title || ""), link, subscribed: false });
   }
   return out;
+}
+
+// Flowly offers use the same shape as Tgrass: offer_id, type, name, link, subscribed
+async function fetchFlowlyOffers(telegramId, completedIds) {
+  const r = await callFlowlyApi("POST", "/offers", { tg_user_id: Number(telegramId), offers_limit: 10 });
+  const done = new Set((Array.isArray(completedIds) ? completedIds : []).map(String));
+  const list = (r && r.status === 200 && r.data && Array.isArray(r.data.offers)) ? r.data.offers : [];
+  return list.filter(o => o && o.link && o.offer_id !== undefined && o.offer_id !== null && !done.has(String(o.offer_id)))
+    .map(o => ({ offer_id: String(o.offer_id), type: String(o.type || "channel"), name: String(o.name || ""), link: String(o.link), subscribed: !!o.subscribed }));
 }
 
 async function fetchTraffyOffers(telegramId, tgUser, completedIds) {
@@ -423,7 +434,7 @@ module.exports = withVpsFallback(async (req, res) => {
           lang: "ru",
           is_premium: Boolean(tgUser.is_premium)
         };
-        const [tgSettled, trSettled] = await Promise.allSettled([
+        const [tgSettled, trSettled, fwSettled] = await Promise.allSettled([
           (async () => {
             let tgRes = await callTgrassApi("/offers", payload);
             let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
@@ -438,10 +449,15 @@ module.exports = withVpsFallback(async (req, res) => {
           (async () => {
             const trOffers = await fetchTraffyOffers(telegramId, tgUser, user.completedTraffyTasks);
             return buildSpecialTasks(telegramId, trOffers, { provider: "traffy", reward: TRAFFY_TASK_REWARD }).length;
+          })(),
+          (async () => {
+            const fwOffers = await fetchFlowlyOffers(telegramId, user.completedFlowlyTasks);
+            return buildSpecialTasks(telegramId, fwOffers, { provider: "flowly", reward: FLOWLY_TASK_REWARD }).length;
           })()
         ]);
         if (tgSettled.status === "fulfilled") availableCount += tgSettled.value;
         if (trSettled.status === "fulfilled") availableCount += trSettled.value;
+        if (fwSettled.status === "fulfilled") availableCount += fwSettled.value;
         res.status(200).json({
           ok: true,
           available: availableCount > 0 || (holdSummary.claimableBalance || 0) > 0,
@@ -474,7 +490,7 @@ module.exports = withVpsFallback(async (req, res) => {
           is_premium: Boolean(tgUser.is_premium)
         };
 
-        const [tgSettled, trSettled] = await Promise.allSettled([
+        const [tgSettled, trSettled, fwSettled] = await Promise.allSettled([
           (async () => {
             let tgRes = await callTgrassApi("/offers", payload);
             let offers = (tgRes.data && Array.isArray(tgRes.data.offers)) ? tgRes.data.offers : [];
@@ -487,7 +503,8 @@ module.exports = withVpsFallback(async (req, res) => {
             }
             return { tgRes, offers };
           })(),
-          fetchTraffyOffers(telegramId, tgUser, user.completedTraffyTasks)
+          fetchTraffyOffers(telegramId, tgUser, user.completedTraffyTasks),
+          fetchFlowlyOffers(telegramId, user.completedFlowlyTasks)
         ]);
 
         const tgRes = (tgSettled.status === "fulfilled" && tgSettled.value.tgRes) || {};
@@ -503,13 +520,21 @@ module.exports = withVpsFallback(async (req, res) => {
           startTaskNo: tgrassTasks.length + 1
         });
 
+        const flowlyOffers = (fwSettled.status === "fulfilled" && fwSettled.value) || [];
+        const flowlyTasks = buildSpecialTasks(telegramId, flowlyOffers, {
+          provider: "flowly",
+          reward: FLOWLY_TASK_REWARD,
+          startTaskNo: tgrassTasks.length + traffyTasks.length + 1
+        });
+
         res.status(200).json({
           ok: true,
-          tgrassStatus: (tgRes.data && tgRes.data.status) || (traffyTasks.length ? "ok" : "no_offers"),
+          tgrassStatus: (tgRes.data && tgRes.data.status) || ((traffyTasks.length || flowlyTasks.length) ? "ok" : "no_offers"),
           reward: SPECIAL_TASK_REWARD,
           traffyReward: TRAFFY_TASK_REWARD,
+          flowlyReward: FLOWLY_TASK_REWARD,
           ...holdSummary,
-          tasks: tgrassTasks.concat(traffyTasks)
+          tasks: tgrassTasks.concat(traffyTasks, flowlyTasks)
         });
         return;
       }
@@ -665,6 +690,64 @@ module.exports = withVpsFallback(async (req, res) => {
           return;
         }
         const { offerIds, offerItems, provider, reward: tokenReward } = tokenMeta;
+
+        if (provider === "flowly") {
+          const completedFlowly = Array.isArray(user.completedFlowlyTasks) ? user.completedFlowlyTasks.map(String) : [];
+          if (offerIds.some(id => completedFlowly.includes(id))) {
+            res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+            return;
+          }
+
+          const checks = await Promise.all(offerIds.map(async (id) => {
+            try {
+              const r = await callFlowlyApi("POST", "/check", { tg_user_id: Number(telegramId), offer_id: Number(id) });
+              const st = r && r.data && r.data.status;
+              return { id, ok: st === "subscribed", gone: st === "offer_unavailable" };
+            } catch (e) {
+              return { id, ok: false, gone: false };
+            }
+          }));
+
+          if (checks.some(c => c.gone)) {
+            res.status(200).json({ ok: false, expired: true, error: "Task expired. Please reopen Special Task." });
+            return;
+          }
+          if (!checks.every(c => c.ok)) {
+            res.status(200).json({
+              ok: false,
+              subscribed: false,
+              results: checks.map(c => ({ offerId: c.id, subscribed: c.ok })),
+              error: "Task not confirmed yet. Please join every channel and start every bot of this task first!"
+            });
+            return;
+          }
+
+          const flowlyReward = Number(tokenReward) || FLOWLY_TASK_REWARD;
+          const claimUpdate = await usersCol.findOneAndUpdate(
+            { telegramId, completedFlowlyTasks: { $nin: offerIds } },
+            { $addToSet: { completedFlowlyTasks: { $each: offerIds } } },
+            { returnDocument: "after" }
+          );
+          const updatedDoc = claimUpdate && (claimUpdate.value || claimUpdate);
+          if (!updatedDoc) {
+            res.status(400).json({ ok: false, expired: true, error: "Special task already claimed" });
+            return;
+          }
+
+          await createSpecialTaskHold(db, telegramId, offerItems, flowlyReward, "flowly");
+          const holdSummary = await getSpecialTaskHoldSummary(db, telegramId);
+
+          res.status(200).json({
+            ok: true,
+            subscribed: true,
+            held: true,
+            provider: "flowly",
+            reward: flowlyReward,
+            newBalance: updatedDoc.balance,
+            ...holdSummary
+          });
+          return;
+        }
 
         if (provider === "traffy") {
           const completedTraffy = Array.isArray(user.completedTraffyTasks) ? user.completedTraffyTasks.map(String) : [];
