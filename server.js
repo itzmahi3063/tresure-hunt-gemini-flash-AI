@@ -69,7 +69,8 @@ app.use((req, res, next) => {
 });
 
 // 3. Body Parsing with Payload Bomb Protection (Max 2MB)
-app.use(express.json({ limit: "2mb" }));
+// rawBody is kept only for the Flowly webhook (HMAC signature check)
+app.use(express.json({ limit: "2mb", verify: (req, res, buf) => { if (req.url && req.url.indexOf("/api/flowly-webhook") === 0) req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // 4. In-Memory Anti-DDoS & IP Rate Limiting (180 requests/minute per IP)
@@ -134,7 +135,8 @@ app.use((req, res, next) => {
   }
 
   // Traffy's servers send only X-Traffy-Webhook-Secret, which the handler itself verifies
-  if ((req.method === "POST" || req.method === "GET") && /^\/api\/traffy-webhook\/?$/.test(req.path)) {
+  // Flowly signs its webhook with HMAC, checked inside the handler
+  if ((req.method === "POST" || req.method === "GET") && /^\/api\/(traffy|flowly)-webhook\/?$/.test(req.path)) {
     return next();
   }
 
@@ -177,6 +179,7 @@ const apiHandlers = {
   tasks: require("./api/tasks"),
   tgrassWebhook: require("./api/tgrass-webhook"),
   traffyWebhook: require("./api/traffy-webhook"),
+  flowlyWebhook: require("./api/flowly-webhook"),
   giveaway: require("./api/giveaway"),
   upgrade: require("./api/upgrade"),
   user: require("./api/user"),
@@ -193,6 +196,7 @@ app.all("/api/reward", apiHandlers.ads);
 app.all("/api/verify-channel", apiHandlers.tasks);
 app.all("/api/tgrass-webhook", apiHandlers.tgrassWebhook);
 app.all("/api/traffy-webhook", apiHandlers.traffyWebhook);
+app.all("/api/flowly-webhook", apiHandlers.flowlyWebhook);
 app.all("/api/setup-indexes", apiHandlers.admin);
 
 // Dynamic API Route Dispatcher
