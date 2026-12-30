@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouTube</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  html,body{margin:0;min-height:100%;background:#0e1621;color:#e8eef2;font-family:system-ui,sans-serif}
+  #top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
+  #back{border:0;border-radius:100px;padding:8px 14px;font-weight:700;background:#1b2a3a;color:#e8eef2;cursor:pointer}
+  #msg{padding:24px;text-align:center;color:#9fb0c0}
+  #host{min-height:calc(100vh - 60px);padding-bottom:env(safe-area-inset-bottom,0px)}
+</style>
+</head>
+<body>
+<div id="top"><button id="back" type="button">← Back</button><b>YouTube</b></div>
+<div id="msg">Loading...</div>
+<div id="host"></div>
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var msg = document.getElementById("msg");
+  function goBack() { window.location.href = "/"; }
+  document.getElementById("back").onclick = goBack;
+  if (tg) {
+    tg.ready(); tg.expand();
+    try { if (tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) tg.requestFullscreen(); } catch (e) {}
+    try { tg.BackButton.show(); tg.BackButton.onClick(goBack); } catch (e) {}
+  }
+  var initData = (tg && tg.initData) || "";
+  if (!initData) { msg.textContent = "Please open this from the Telegram app."; return; }
+  fetch("/api/aviso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-telegram-init-data": initData },
+    body: JSON.stringify({ action: "identity" })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.ok || d.enabled === false) { msg.textContent = "This section is not available yet."; return; }
+    msg.style.display = "none";
+    var w = document.createElement("div");
+    w.id = "aviso-widget";
+    w.setAttribute("data-youtube-widget", "");
+    w.setAttribute("data-api-endpoint", "https://aviso.bz/api/v1");
+    w.setAttribute("data-api-key", d.apiKey);
+    w.setAttribute("data-user-hash", d.userHash);
+    w.setAttribute("data-user-id", d.userId);
+    w.setAttribute("data-user-sig", d.userSig);
+    document.getElementById("host").appendChild(w);
+    var s = document.createElement("script");
+    s.src = "https://aviso.bz/widget/widget.js";
+    document.body.appendChild(s);
+  }).catch(function () { msg.textContent = "Could not load. Please try again."; });
+})();
+</script>
+</body>
+</html>
