@@ -2,7 +2,7 @@ const { withVpsFallback } = require("../lib/vpsBridge");
 const { getDb } = require("../lib/mongodb");
 const { ObjectId } = require("mongodb");
 const { validateInitData } = require("../lib/telegramAuth");
-const { dispatchTonPayout, getTonAutoPayStatus, getTonAutoPayConfig, isPayoutLocked, unlockPayouts } = require("../lib/tonAutoPay");
+const { dispatchTonPayout, getTonAutoPayStatus, getTonAutoPayConfig, isPayoutLocked, unlockPayouts, lockPayouts, isPayoutPinEnabled } = require("../lib/tonAutoPay");
 const { purgeExpiredBannedUsers, creditReferralWithdrawalCommission, purgeExpiredCompletedTasks, purgeAllExcessWithdrawals } = require("../lib/userHelper");
 const { startOrContinueBroadcast, processBroadcastQueue } = require("../lib/broadcastQueue");
 
@@ -1116,6 +1116,15 @@ const paidAgg = await withdrawalsCol.aggregate([
       }
 
       // 1. Approve Withdrawal
+      if (action === "lock_payouts") {
+        lockPayouts();
+        res.status(200).json({ ok: true, locked: true });
+        return;
+      }
+      if (action === "payout_lock_status") {
+        res.status(200).json({ ok: true, pinEnabled: isPayoutPinEnabled(), locked: isPayoutLocked() });
+        return;
+      }
       if (action === "unlock_payouts") {
         const r = unlockPayouts((req.body || {}).pin);
         res.status(r.ok ? 200 : 403).json(r);
