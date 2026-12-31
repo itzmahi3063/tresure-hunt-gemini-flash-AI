@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const { getDb } = require("../lib/mongodb");
 
 // Partner webhook "task.completed": X-Signature = HMAC-SHA256(raw body, API Secret) in hex.
-// Credits user_amount once per event_id. Custom currency = coins directly; otherwise AVISO_COINS_PER_UNIT converts.
+// Credits half of user_amount once per event_id. Custom currency = coins directly; otherwise AVISO_COINS_PER_UNIT converts.
 function validSignature(raw, header, secret) {
   const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");
   const a = Buffer.from(String(header || "").trim().toLowerCase());
@@ -56,12 +56,16 @@ module.exports = async (req, res) => {
   const userId = String(p.user_id || "").trim();
   const amount = Number(p.user_amount);
 
+  // The user gets half of what Aviso reports as the user's share (change with AVISO_USER_SHARE, 0 to 1)
+  const shareEnv = Number(process.env.AVISO_USER_SHARE);
+  const share = shareEnv > 0 && shareEnv <= 1 ? shareEnv : 0.5;
+
   let coins = 0;
   if (String(p.currency) === "custom") {
-    coins = Math.floor(amount);
+    coins = Math.floor(amount * share);
   } else {
     const perUnit = Number(process.env.AVISO_COINS_PER_UNIT);
-    coins = perUnit > 0 ? Math.floor(amount * perUnit) : 0;
+    coins = perUnit > 0 ? Math.floor(amount * perUnit * share) : 0;
   }
   if (!Number.isFinite(coins) || coins < 0 || coins > 1000000) coins = 0;
 
